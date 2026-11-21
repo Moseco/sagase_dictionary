@@ -1276,6 +1276,67 @@ const shortJMdict = '''
 <gloss>tearful face</gloss>
 </sense>
 </entry>
+<entry>
+<ent_seq>1586400</ent_seq>
+<k_ele>
+<keb>鯵</keb>
+<ke_pri>ichi1</ke_pri>
+</k_ele>
+<k_ele>
+<keb>鰺</keb>
+<ke_inf>&rK;</ke_inf>
+</k_ele>
+<r_ele>
+<reb>アジ</reb>
+<re_nokanji/>
+</r_ele>
+<r_ele>
+<reb>あじ</reb>
+<re_pri>ichi1</re_pri>
+</r_ele>
+<sense>
+<pos>&n;</pos>
+<misc>&uk;</misc>
+<gloss>horse mackerel (Carangidae spp., esp. the Japanese horse mackerel, Trachurus japonicus)</gloss>
+<gloss>jack mackerel</gloss>
+<gloss>pompano</gloss>
+<gloss>scad</gloss>
+</sense>
+</entry>
+<entry>
+<ent_seq>1015830</ent_seq>
+<r_ele>
+<reb>アジ</reb>
+<re_pri>gai2</re_pri>
+</r_ele>
+<sense>
+<pos>&n;</pos>
+<xref>アジテーション</xref>
+<misc>&abbr;</misc>
+<gloss>agitation</gloss>
+</sense>
+</entry>
+<entry>
+<ent_seq>1526960</ent_seq>
+<k_ele>
+<keb>味</keb>
+<ke_pri>ichi1</ke_pri>
+<ke_pri>news1</ke_pri>
+<ke_pri>nf03</ke_pri>
+</k_ele>
+<r_ele>
+<reb>あじ</reb>
+<re_pri>ichi1</re_pri>
+<re_pri>news1</re_pri>
+<re_pri>nf03</re_pri>
+</r_ele>
+<sense>
+<pos>&n;</pos>
+<gloss>flavor</gloss>
+<gloss>flavour</gloss>
+<gloss>taste</gloss>
+</sense>
+</entry>
 </JMdict>
 ''';
 
@@ -2277,6 +2338,8 @@ const shortFrequencyListData = '''15145	明白
 22186	それから
 35080	バレエ
 5365	いける
+50256	味
+8132	あじ
 ''';
 
 const shortVocabListData = '''{

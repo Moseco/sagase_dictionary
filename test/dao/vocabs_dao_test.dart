@@ -296,6 +296,17 @@ void main() {
       expect(vocabList.map((e) => e.id), [1099950, 1099970]);
     });
 
+    test('getByReading treats the first reading as a main form', () async {
+      // 鯵 (horse mackerel, common) has the primary pair 鯵/あじ but its first reading is
+      // the kana-only アジ, which is also the only reading of アジ (agitation, not common)
+      var vocabList = await database.vocabsDao.getByReading('アジ');
+      expect(vocabList.map((e) => e.id), [1586400, 1015830]);
+
+      // 味 (flavor) also has the primary reading あじ and a higher frequency
+      vocabList = await database.vocabsDao.getByReading('あじ');
+      expect(vocabList.map((e) => e.id), [1526960, 1586400, 1015830]);
+    });
+
     group('getByWritingAndReading', () {
       test('Valid', () async {
         final vocabList = await database.vocabsDao.getByWritingAndReading(
@@ -512,6 +523,21 @@ void main() {
         final results = await database.vocabsDao.search('ateji');
         expect(results.length, 1);
         expect(results[0].id, 1448890);
+      });
+
+      test('Searching kana prefers a main form matching the text as given',
+          () async {
+        // 味 (flavor) has the primary reading あじ and a higher frequency than 鯵 (horse mackerel)
+        // whose first reading is アジ, while アジ (agitation) is not common
+        var results = await database.vocabsDao.search('アジ');
+        expect(results.map((e) => e.id), [1586400, 1015830, 1526960]);
+
+        results = await database.vocabsDao.search('あじ');
+        expect(results.map((e) => e.id), [1526960, 1586400, 1015830]);
+
+        // バレエ (ballet) has the search form ばれえ like バレー (volleyball) and a higher frequency
+        results = await database.vocabsDao.search('バレー');
+        expect(results.map((e) => e.id), [1099950, 1099970]);
       });
 
       test('Searching with wildcard', () async {
