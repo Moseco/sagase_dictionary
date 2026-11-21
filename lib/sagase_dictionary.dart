@@ -14,7 +14,13 @@ export 'src/datamodels/predefined_dictionary_lists.dart'
     show PredefinedDictionaryList;
 export 'src/datamodels/proper_nouns.dart' show ProperNoun;
 export 'src/datamodels/spaced_repetition_datas.dart' show SpacedRepetitionData;
-export 'src/datamodels/vocabs.dart' show Vocab, VocabExample, VocabReference;
+export 'src/datamodels/vocabs.dart'
+    show
+        Vocab,
+        VocabExample,
+        VocabReference,
+        VocabWritingExtension,
+        VocabReadingExtension;
 export 'src/datamodels/vocab/vocab_notes.dart' show VocabNote;
 
 export 'src/utils/constants.dart';

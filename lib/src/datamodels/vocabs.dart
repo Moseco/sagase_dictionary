@@ -47,6 +47,32 @@ class Vocab extends DictionaryItem {
         .miscInfo!
         .contains(MiscellaneousInfo.usuallyKanaAlone);
   }
+
+  List<VocabWriting> get regularWritings {
+    return [
+      for (final writing in writings ?? <VocabWriting>[])
+        if (!writing.isSearchOnlyForm) writing,
+    ];
+  }
+
+  VocabWriting? get primaryWriting => regularWritings.firstOrNull;
+
+  VocabReading get primaryPairReading {
+    return readings.firstWhere(
+      (reading) => reading.primaryPair,
+      orElse: () => readings[0],
+    );
+  }
+}
+
+extension VocabWritingExtension on VocabWriting {
+  bool get isSearchOnlyForm =>
+      info?.contains(WritingInfo.searchOnlyForm) ?? false;
+}
+
+extension VocabReadingExtension on VocabReading {
+  bool get isSearchOnlyForm =>
+      info?.contains(ReadingInfo.searchOnlyForm) ?? false;
 }
 
 // Columns searched with a prefix LIKE use the NOCASE collation so that SQLite

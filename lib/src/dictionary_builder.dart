@@ -327,7 +327,7 @@ class DictionaryBuilder {
         for (var result in results) {
           if (writing == null) {
             // Kana only so the vocab can't have a regular writing
-            if (_hasRegularWriting(result)) continue;
+            if (result.primaryWriting != null) continue;
           } else if (result.writings?[0].writing != writing) {
             continue;
           }
@@ -403,7 +403,7 @@ class DictionaryBuilder {
 
           bool updateVocab = false;
           if (_kanaKit.isKana(lemma)) {
-            if (vocab.isUsuallyKanaAlone() || !_hasRegularWriting(vocab)) {
+            if (vocab.isUsuallyKanaAlone() || vocab.primaryWriting == null) {
               // Confirm lemma shows up in readings (prevents kana conversion problems)
               // Search-only readings are skipped as a lemma matching one usually belongs to a different vocab
               for (var reading in vocab.readings) {
@@ -591,7 +591,7 @@ class DictionaryBuilder {
       // If only reading given, try to filter
       if (writing == null) {
         for (int i = 0; i < filtered.length; i++) {
-          if (_hasRegularWriting(filtered[i]) &&
+          if (filtered[i].primaryWriting != null &&
               !filtered[i].isUsuallyKanaAlone()) {
             filtered.removeAt(i--);
           }
@@ -615,11 +615,6 @@ class DictionaryBuilder {
   ) {
     final filtered = vocabs.where(test).toList();
     return filtered.isEmpty ? vocabs : filtered;
-  }
-
-  // Vocab whose writings are all search-only forms are effectively kana only
-  static bool _hasRegularWriting(Vocab vocab) {
-    return vocab.writings?.any((writing) => !writing.isSearchOnlyForm) ?? false;
   }
 
   static (VocabWritingsCompanion, bool) _handleWritingElements(
@@ -1891,8 +1886,7 @@ class DictionaryBuilder {
           // Sort by where in compound kanji appears
           // Search-only writings are not shown so vocab with the kanji only in
           // those go last and are only used if there are not enough other vocab
-          final regularWritings =
-              vocab.writings!.where((e) => !e.isSearchOnlyForm).toList();
+          final regularWritings = vocab.regularWritings;
           if (!regularWritings
               .any((e) => e.writing.contains(kanji.kanji.value))) {
             searchOnly.add(vocab.id);
@@ -2867,15 +2861,7 @@ class _KanjiReadingMeaning {
   });
 }
 
-extension on VocabWriting {
-  bool get isSearchOnlyForm =>
-      info?.contains(WritingInfo.searchOnlyForm) ?? false;
-}
-
 extension on VocabReading {
-  bool get isSearchOnlyForm =>
-      info?.contains(ReadingInfo.searchOnlyForm) ?? false;
-
   // Hiragana form of the reading (only stored separately when it differs)
   String get searchForm => readingSearchForm ?? reading;
 }
