@@ -577,6 +577,9 @@ void main() {
       final vocab19 = await database.vocabsDao.get(1006980);
       expect(vocab19.writings![0].info, [WritingInfo.searchOnlyForm]);
       expect(vocab19.frequencyScore, 22186);
+      // A search-only writing is never in the primary pair, so such a vocab has no primary writing
+      expect(vocab19.writings!.every((e) => !e.primaryPair), true);
+      expect(vocab19.readings[0].primaryPair, true);
 
       // Cross reference skips vocab where it only matches a search-only form
       final vocab20 = await database.vocabsDao.get(2039580);
@@ -599,7 +602,7 @@ void main() {
       expect(vocab24.definitions[0].crossReferences![0].ids, [1077110]);
       expect(vocab24.definitions[0].crossReferences![0].text, 'ダブル');
 
-      // Primary pair uses the first reading associated with the first writing
+      // Primary pair uses the first reading associated with the primary writing
       final vocab22 = await database.vocabsDao.get(2059770);
       expect(vocab22.writings![0].writing, '羆');
       expect(vocab22.writings![0].primaryPair, true);

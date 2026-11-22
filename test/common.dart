@@ -1337,6 +1337,41 @@ const shortJMdict = '''
 <gloss>taste</gloss>
 </sense>
 </entry>
+<entry>
+<ent_seq>2258670</ent_seq>
+<k_ele>
+<keb>味</keb>
+<ke_inf>&sK;</ke_inf>
+</k_ele>
+<r_ele>
+<reb>み</reb>
+</r_ele>
+<sense>
+<pos>&suf;</pos>
+<s_inf>after an adjective stem; nominalizing suffix indicating a quality or feeling; also written with the ateji 味</s_inf>
+<gloss>-ness (as in "sweetness")</gloss>
+<gloss>-th (as in "warmth")</gloss>
+<gloss>a touch of</gloss>
+<gloss>a tinge of</gloss>
+</sense>
+</entry>
+<entry>
+<ent_seq>2258680</ent_seq>
+<k_ele>
+<keb>味</keb>
+</k_ele>
+<r_ele>
+<reb>み</reb>
+</r_ele>
+<sense>
+<pos>&n;</pos>
+<gloss>(sense of) taste</gloss>
+</sense>
+<sense>
+<pos>&ctr;</pos>
+<gloss>counter for kinds of food, drink or medicine</gloss>
+</sense>
+</entry>
 </JMdict>
 ''';
 
@@ -2340,6 +2375,7 @@ const shortFrequencyListData = '''15145	明白
 5365	いける
 50256	味
 8132	あじ
+877495	み
 ''';
 
 const shortVocabListData = '''{

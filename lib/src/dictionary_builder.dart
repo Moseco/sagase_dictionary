@@ -134,9 +134,8 @@ class DictionaryBuilder {
             break;
           case 'k_ele':
             final result = _handleWritingElements(xmlVocabChild.childElements);
-            currentWritings.add(result.$1.copyWith(
-                vocabId: vocab.id,
-                primaryPair: Value(currentWritings.isEmpty)));
+            currentWritings.add(result.$1
+                .copyWith(vocabId: vocab.id, primaryPair: Value(false)));
             vocab =
                 vocab.copyWith(common: Value(vocab.common.value || result.$2));
             break;
@@ -154,11 +153,22 @@ class DictionaryBuilder {
         }
       }
 
+      // The primary writing is the first one that is not a search-only form
+      // A vocab whose writings are all search-only forms is effectively kana only and has none
+      final primaryWritingIndex = currentWritings.indexWhere((writing) =>
+          !(writing.info.value?.contains(WritingInfo.searchOnlyForm) ?? false));
+      if (primaryWritingIndex != -1) {
+        currentWritings[primaryWritingIndex] =
+            currentWritings[primaryWritingIndex]
+                .copyWith(primaryPair: Value(true));
+      }
+
       // The primary reading is the first one associated with the primary writing
       // The first reading may not be (re_nokanji or re_restr)
       int primaryReadingIndex = 0;
-      if (currentWritings.isNotEmpty) {
-        final primaryWriting = currentWritings[0].writing.value;
+      if (primaryWritingIndex != -1) {
+        final primaryWriting =
+            currentWritings[primaryWritingIndex].writing.value;
         final index = currentReadings.indexWhere((reading) =>
             reading.associatedWritings.value?.contains(primaryWriting) ?? true);
         if (index != -1) primaryReadingIndex = index;

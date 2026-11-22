@@ -274,6 +274,14 @@ void main() {
       );
     });
 
+    test('getByWriting does not treat a search-only writing as a main form',
+        () async {
+      // 2258670 (-ness) has 味 only as a search-only writing and a higher frequency from its kana
+      // than 2258680 (sense of taste), which has 味 as a regular writing
+      final vocabList = await database.vocabsDao.getByWriting('味');
+      expect(vocabList.map((e) => e.id), [1526960, 2258680, 2258670]);
+    });
+
     test('getByReading', () async {
       final vocabList = await database.vocabsDao.getByReading('めいはく');
       expect(vocabList.length, 1);
@@ -409,6 +417,13 @@ void main() {
           expect(results[0].id, 1578850);
           expect(results[1].id, 1631370);
           expect(results[2].id, 2752010);
+        });
+
+        test('Search-only writing is not a main form', () async {
+          // 2258670 (-ness) has 味 only as a search-only writing and a higher frequency from its kana
+          // than 2258680 (sense of taste), which has 味 as a regular writing
+          final results = await database.vocabsDao.search('味');
+          expect(results.map((e) => e.id), [1526960, 2258680, 2258670]);
         });
       });
 
