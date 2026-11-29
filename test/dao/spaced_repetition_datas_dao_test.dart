@@ -1,4 +1,5 @@
 import 'package:sagase_dictionary/src/database.dart';
+import 'package:sagase_dictionary/src/datamodels/dictionary_item.dart';
 import 'package:sagase_dictionary/src/datamodels/spaced_repetition_datas.dart';
 import 'package:sagase_dictionary/src/dictionary_builder.dart';
 import 'package:sagase_dictionary/src/utils/enums.dart';
@@ -50,247 +51,176 @@ void main() {
       await database.close();
     });
 
-    test('set', () async {
-      // Set initial
-      final vocab = await database.vocabsDao.get(1000160);
-
+    Future<void> setData(
+      DictionaryItem item, {
+      FrontType frontType = FrontType.japanese,
+      int repetitions = 0,
+    }) async {
       await database.spacedRepetitionDatasDao.set(
         SpacedRepetitionData.initial(
-          dictionaryItem: vocab,
-          frontType: FrontType.japanese,
-        ),
+          dictionaryItem: item,
+          frontType: frontType,
+        ).copyWith(repetitions: repetitions),
       );
+    }
 
-      expect(
-        (await database.vocabsDao.get(1000160, frontType: FrontType.japanese))
-            .spacedRepetitionData!
-            .repetitions,
-        0,
-      );
+    group('set', () {
+      group('Vocab', () {
+        Future<SpacedRepetitionData?> getData() async {
+          return (await database.vocabsDao
+                  .get(1000160, frontType: FrontType.japanese))
+              .spacedRepetitionData;
+        }
 
-      // Overwrite
-      await database.spacedRepetitionDatasDao.set(
-        SpacedRepetitionData.initial(
-          dictionaryItem: vocab,
-          frontType: FrontType.japanese,
-        ).copyWith(repetitions: 1),
-      );
+        test('Inserts new data', () async {
+          await setData(await database.vocabsDao.get(1000160));
 
-      expect(
-        (await database.vocabsDao.get(1000160, frontType: FrontType.japanese))
-            .spacedRepetitionData!
-            .repetitions,
-        1,
-      );
+          expect((await getData())!.repetitions, 0);
+        });
+
+        test('Overwrites existing data', () async {
+          final vocab = await database.vocabsDao.get(1000160);
+          await setData(vocab);
+          await setData(vocab, repetitions: 1);
+
+          expect((await getData())!.repetitions, 1);
+        });
+      });
+
+      group('Kanji', () {
+        Future<SpacedRepetitionData?> getData() async {
+          return (await database.kanjisDao.getAll(
+            ['亜'.kanjiCodePoint()],
+            frontType: FrontType.japanese,
+          ))[0]
+              .spacedRepetitionData;
+        }
+
+        test('Inserts new data', () async {
+          await setData((await database.kanjisDao.get('亜'.kanjiCodePoint()))!);
+
+          final data = (await getData())!;
+          expect(data.itemId, '亜'.kanjiCodePoint());
+          expect(data.itemType, DictionaryItemType.kanji);
+          expect(data.repetitions, 0);
+        });
+
+        test('Overwrites existing data', () async {
+          final kanji = (await database.kanjisDao.get('亜'.kanjiCodePoint()))!;
+          await setData(kanji);
+          await setData(kanji, repetitions: 2);
+
+          expect((await getData())!.repetitions, 2);
+        });
+      });
+
+      group('Grammar', () {
+        Future<SpacedRepetitionData?> getData() async {
+          return (await database.grammarsDao.getAll(
+            [1],
+            frontType: FrontType.japanese,
+          ))[0]
+              .spacedRepetitionData;
+        }
+
+        test('Inserts new data', () async {
+          await setData(await database.grammarsDao.get(1));
+
+          final data = (await getData())!;
+          expect(data.itemId, 1);
+          expect(data.itemType, DictionaryItemType.grammar);
+          expect(data.repetitions, 0);
+        });
+
+        test('Overwrites existing data', () async {
+          final grammar = await database.grammarsDao.get(1);
+          await setData(grammar);
+          await setData(grammar, repetitions: 3);
+
+          expect((await getData())!.repetitions, 3);
+        });
+      });
     });
 
-    test('set kanji', () async {
-      final kanji = (await database.kanjisDao.get('亜'.kanjiCodePoint()))!;
+    group('deleteSpacedRepetitionData', () {
+      test('Vocab', () async {
+        final vocab = await database.vocabsDao.get(1000160);
+        await setData(vocab);
 
-      await database.spacedRepetitionDatasDao.set(
-        SpacedRepetitionData.initial(
-          dictionaryItem: kanji,
+        await database.spacedRepetitionDatasDao
+            .deleteSpacedRepetitionData(vocab, FrontType.japanese);
+
+        expect(
+          (await database.vocabsDao.get(1000160, frontType: FrontType.japanese))
+              .spacedRepetitionData,
+          null,
+        );
+      });
+
+      test('Kanji', () async {
+        final kanji = (await database.kanjisDao.get('亜'.kanjiCodePoint()))!;
+        await setData(kanji);
+
+        await database.spacedRepetitionDatasDao
+            .deleteSpacedRepetitionData(kanji, FrontType.japanese);
+
+        final kanjiList = await database.kanjisDao.getAll(
+          [kanji.id],
           frontType: FrontType.japanese,
-        ),
-      );
+        );
+        expect(kanjiList[0].spacedRepetitionData, null);
+      });
 
-      final kanjiList = await database.kanjisDao.getAll(
-        [kanji.id],
-        frontType: FrontType.japanese,
-      );
-      expect(kanjiList[0].spacedRepetitionData!.itemId, kanji.id);
-      expect(
-        kanjiList[0].spacedRepetitionData!.itemType,
-        DictionaryItemType.kanji,
-      );
-      expect(kanjiList[0].spacedRepetitionData!.repetitions, 0);
+      test('Grammar', () async {
+        final grammar = await database.grammarsDao.get(1);
+        await setData(grammar);
 
-      // Overwrite
-      await database.spacedRepetitionDatasDao.set(
-        SpacedRepetitionData.initial(
-          dictionaryItem: kanji,
+        await database.spacedRepetitionDatasDao
+            .deleteSpacedRepetitionData(grammar, FrontType.japanese);
+
+        final grammarList = await database.grammarsDao.getAll(
+          [1],
           frontType: FrontType.japanese,
-        ).copyWith(repetitions: 2),
-      );
-
-      final updatedList = await database.kanjisDao.getAll(
-        [kanji.id],
-        frontType: FrontType.japanese,
-      );
-      expect(updatedList[0].spacedRepetitionData!.repetitions, 2);
+        );
+        expect(grammarList[0].spacedRepetitionData, null);
+      });
     });
 
-    test('set grammar', () async {
-      final grammar = await database.grammarsDao.get(1);
+    group('getAll', () {
+      test('Data for each front type', () async {
+        final vocab = await database.vocabsDao.get(1000160);
+        await setData(vocab, frontType: FrontType.japanese);
+        await setData(vocab, frontType: FrontType.english);
 
-      await database.spacedRepetitionDatasDao.set(
-        SpacedRepetitionData.initial(
-          dictionaryItem: grammar,
-          frontType: FrontType.japanese,
-        ),
-      );
+        final results = await database.spacedRepetitionDatasDao.getAll();
+        expect(results.length, 2);
+      });
 
-      final grammarList = await database.grammarsDao.getAll(
-        [1],
-        frontType: FrontType.japanese,
-      );
-      expect(grammarList[0].spacedRepetitionData!.itemId, 1);
-      expect(
-        grammarList[0].spacedRepetitionData!.itemType,
-        DictionaryItemType.grammar,
-      );
-      expect(grammarList[0].spacedRepetitionData!.repetitions, 0);
+      test('Data for each item type', () async {
+        final kanji = (await database.kanjisDao.get('亜'.kanjiCodePoint()))!;
+        await setData(await database.vocabsDao.get(1000160));
+        await setData(kanji);
+        await setData(await database.grammarsDao.get(1));
 
-      // Overwrite
-      await database.spacedRepetitionDatasDao.set(
-        SpacedRepetitionData.initial(
-          dictionaryItem: grammar,
-          frontType: FrontType.japanese,
-        ).copyWith(repetitions: 3),
-      );
+        final results = await database.spacedRepetitionDatasDao.getAll();
+        expect(results.length, 3);
 
-      final updatedList = await database.grammarsDao.getAll(
-        [1],
-        frontType: FrontType.japanese,
-      );
-      expect(updatedList[0].spacedRepetitionData!.repetitions, 3);
-    });
+        final vocabData =
+            results.firstWhere((r) => r.itemType == DictionaryItemType.vocab);
+        expect(vocabData.itemId, 1000160);
 
-    test('deleteSpacedRepetitionData', () async {
-      final vocab = await database.vocabsDao.get(1000160);
+        final kanjiData =
+            results.firstWhere((r) => r.itemType == DictionaryItemType.kanji);
+        expect(kanjiData.itemId, kanji.id);
 
-      await database.spacedRepetitionDatasDao.set(
-        SpacedRepetitionData.initial(
-          dictionaryItem: vocab,
-          frontType: FrontType.japanese,
-        ),
-      );
-
-      await database.spacedRepetitionDatasDao
-          .deleteSpacedRepetitionData(vocab, FrontType.japanese);
-
-      expect(
-        (await database.vocabsDao.get(1000160, frontType: FrontType.japanese))
-            .spacedRepetitionData,
-        null,
-      );
-    });
-
-    test('deleteSpacedRepetitionData kanji', () async {
-      final kanji = (await database.kanjisDao.get('亜'.kanjiCodePoint()))!;
-
-      await database.spacedRepetitionDatasDao.set(
-        SpacedRepetitionData.initial(
-          dictionaryItem: kanji,
-          frontType: FrontType.japanese,
-        ),
-      );
-
-      await database.spacedRepetitionDatasDao
-          .deleteSpacedRepetitionData(kanji, FrontType.japanese);
-
-      final kanjiList = await database.kanjisDao.getAll(
-        [kanji.id],
-        frontType: FrontType.japanese,
-      );
-      expect(kanjiList[0].spacedRepetitionData, null);
-    });
-
-    test('deleteSpacedRepetitionData grammar', () async {
-      final grammar = await database.grammarsDao.get(1);
-
-      await database.spacedRepetitionDatasDao.set(
-        SpacedRepetitionData.initial(
-          dictionaryItem: grammar,
-          frontType: FrontType.japanese,
-        ),
-      );
-
-      await database.spacedRepetitionDatasDao
-          .deleteSpacedRepetitionData(grammar, FrontType.japanese);
-
-      final grammarList = await database.grammarsDao.getAll(
-        [1],
-        frontType: FrontType.japanese,
-      );
-      expect(grammarList[0].spacedRepetitionData, null);
-    });
-
-    test('getAll', () async {
-      final vocab = await database.vocabsDao.get(1000160);
-
-      await database.spacedRepetitionDatasDao.set(
-        SpacedRepetitionData.initial(
-          dictionaryItem: vocab,
-          frontType: FrontType.japanese,
-        ),
-      );
-
-      await database.spacedRepetitionDatasDao.set(
-        SpacedRepetitionData.initial(
-          dictionaryItem: vocab,
-          frontType: FrontType.english,
-        ),
-      );
-
-      final results = await database.spacedRepetitionDatasDao.getAll();
-      expect(results.length, 2);
-    });
-
-    test('getAll with mixed item types', () async {
-      final vocab = await database.vocabsDao.get(1000160);
-      final kanji = (await database.kanjisDao.get('亜'.kanjiCodePoint()))!;
-      final grammar = await database.grammarsDao.get(1);
-
-      await database.spacedRepetitionDatasDao.set(
-        SpacedRepetitionData.initial(
-          dictionaryItem: vocab,
-          frontType: FrontType.japanese,
-        ),
-      );
-      await database.spacedRepetitionDatasDao.set(
-        SpacedRepetitionData.initial(
-          dictionaryItem: kanji,
-          frontType: FrontType.japanese,
-        ),
-      );
-      await database.spacedRepetitionDatasDao.set(
-        SpacedRepetitionData.initial(
-          dictionaryItem: grammar,
-          frontType: FrontType.japanese,
-        ),
-      );
-
-      final results = await database.spacedRepetitionDatasDao.getAll();
-      expect(results.length, 3);
-
-      final vocabData =
-          results.firstWhere((r) => r.itemType == DictionaryItemType.vocab);
-      expect(vocabData.itemId, 1000160);
-
-      final kanjiData =
-          results.firstWhere((r) => r.itemType == DictionaryItemType.kanji);
-      expect(kanjiData.itemId, kanji.id);
-
-      final grammarData =
-          results.firstWhere((r) => r.itemType == DictionaryItemType.grammar);
-      expect(grammarData.itemId, 1);
+        final grammarData =
+            results.firstWhere((r) => r.itemType == DictionaryItemType.grammar);
+        expect(grammarData.itemId, 1);
+      });
     });
 
     test('deleteAll', () async {
-      final vocab = await database.vocabsDao.get(1000160);
-
-      await database.spacedRepetitionDatasDao.set(
-        SpacedRepetitionData.initial(
-          dictionaryItem: vocab,
-          frontType: FrontType.japanese,
-        ),
-      );
-
-      expect(
-        (await database.spacedRepetitionDatasDao.getAll()).length,
-        1,
-      );
+      await setData(await database.vocabsDao.get(1000160));
 
       await database.spacedRepetitionDatasDao.deleteAll();
 

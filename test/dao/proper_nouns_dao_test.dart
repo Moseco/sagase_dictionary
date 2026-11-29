@@ -80,7 +80,7 @@ void main() {
       });
     });
 
-    group('getByWritingReading', () {
+    group('getByWritingAndReading', () {
       test('Matching writing and reading', () async {
         final results = await database.properNounsDao.getByWritingAndReading(
           '東京',
@@ -116,171 +116,158 @@ void main() {
     });
 
     group('search', () {
-      test('Writing complete', () async {
-        final results = await database.properNounsDao.search('東京');
-        expect(results.length, 1);
-        expect(results[0].writing, '東京');
+      Future<void> expectSearch(
+        String text,
+        List<String> readings,
+      ) async {
+        final results = await database.properNounsDao.search(text);
+        expect(results.map((e) => e.reading), readings, reason: text);
+      }
+
+      group('Writing', () {
+        test('Complete', () async {
+          final results = await database.properNounsDao.search('東京');
+          expect(results.length, 1);
+          expect(results[0].writing, '東京');
+        });
+
+        test('Partial', () async {
+          final results = await database.properNounsDao.search('東');
+          expect(results.length, 1);
+          expect(results[0].writing, '東京');
+        });
       });
 
-      test('Writing partial', () async {
-        final results = await database.properNounsDao.search('東');
-        expect(results.length, 1);
-        expect(results[0].writing, '東京');
+      group('Reading', () {
+        test('Complete hiragana', () async {
+          await expectSearch('さくら', ['さくら']);
+        });
+
+        test('Complete katakana', () async {
+          await expectSearch('ヴィナス', ['ヴィナス']);
+        });
+
+        test('Partial', () async {
+          await expectSearch('さく', ['さくら']);
+        });
+
+        test('Katakana search text matches a hiragana reading', () async {
+          await expectSearch('サクラ', ['さくら']);
+        });
+
+        test('Hiragana search text matches a katakana reading', () async {
+          await expectSearch('ゔぃなす', ['ヴィナス']);
+        });
       });
 
-      test('Reading complete', () async {
-        var results = await database.properNounsDao.search('さくら');
-        expect(results.length, 1);
-        expect(results[0].reading, 'さくら');
+      group('Iteration marks', () {
+        test('Search text without the mark', () async {
+          await expectSearch('いすず', ['いすず', 'いすゞ']);
+        });
 
-        results = await database.properNounsDao.search('ヴィナス');
-        expect(results.length, 1);
-        expect(results[0].reading, 'ヴィナス');
+        test('Search text with the mark', () async {
+          await expectSearch('いすゞ', ['いすゞ', 'いすず']);
+        });
+
+        test('Search text without a voiced mark in a katakana reading',
+            () async {
+          await expectSearch('すずき', ['スヾキ']);
+        });
+
+        test('Writing with a mark after a kanji', () async {
+          final results = await database.properNounsDao.search('寿ゞ');
+          expect(results.length, 1);
+          expect(results[0].writing, '寿ゞ');
+        });
+
+        test('Writing with a mark at the start', () async {
+          final results = await database.properNounsDao.search('ゝ泉');
+          expect(results.length, 1);
+          expect(results[0].writing, 'ゝ泉');
+        });
+
+        test('Reading of a writing with a mark', () async {
+          final results = await database.properNounsDao.search('すず');
+          expect(results.length, 2);
+          expect(results[0].writing, '寿ゞ');
+          expect(results[1].reading, 'スヾキ');
+        });
       });
 
-      test('Reading partial', () async {
-        final results = await database.properNounsDao.search('さく');
-        expect(results.length, 1);
-        expect(results[0].reading, 'さくら');
+      group('Reading romaji', () {
+        test('Complete', () async {
+          final results = await database.properNounsDao.search('toukyou');
+          expect(results.length, 1);
+          expect(results[0].writing, '東京');
+        });
+
+        test('Partial', () async {
+          final results = await database.properNounsDao.search('touky');
+          expect(results.length, 1);
+          expect(results[0].writing, '東京');
+        });
       });
 
-      test('Reading in the other kana script', () async {
-        var results = await database.properNounsDao.search('サクラ');
-        expect(results.length, 1);
-        expect(results[0].reading, 'さくら');
+      group('Romaji complete', () {
+        test('Capitalized', () async {
+          await expectSearch('Sakura', ['さくら', 'たなかさくら']);
+          await expectSearch('Venus', ['ヴィナス']);
+        });
 
-        results = await database.properNounsDao.search('ゔぃなす');
-        expect(results.length, 1);
-        expect(results[0].reading, 'ヴィナス');
+        test('Lowercase', () async {
+          await expectSearch('sakura', ['さくら', 'たなかさくら']);
+          await expectSearch('venus', ['ヴィナス']);
+        });
+
+        test('Word inside parentheses', () async {
+          await expectSearch('jaxa', ['うちゅうきかん']);
+        });
       });
 
-      test('Reading with iteration mark', () async {
-        var results = await database.properNounsDao.search('いすず');
-        expect(results.length, 2);
-        expect(results[0].reading, 'いすず');
-        expect(results[1].reading, 'いすゞ');
+      group('Romaji partial', () {
+        test('Capitalized', () async {
+          await expectSearch('Saku', ['さくら', 'たなかさくら']);
+          await expectSearch('Ven', ['ヴィナス']);
+        });
 
-        results = await database.properNounsDao.search('すずき');
-        expect(results.length, 1);
-        expect(results[0].reading, 'スヾキ');
+        test('Lowercase', () async {
+          await expectSearch('saku', ['さくら', 'たなかさくら']);
+          await expectSearch('ven', ['ヴィナス']);
+        });
+
+        test('Word inside parentheses', () async {
+          await expectSearch('jax', ['うちゅうきかん']);
+        });
       });
 
-      test('Reading with iteration mark in the search text', () async {
-        final results = await database.properNounsDao.search('いすゞ');
-        expect(results.length, 2);
-        expect(results[0].reading, 'いすゞ');
-        expect(results[1].reading, 'いすず');
+      group('Romaji multiple words complete', () {
+        test('Words in order', () async {
+          await expectSearch('Tanaka Sakura', ['たなかさくら']);
+          await expectSearch('Japanese Aerospace', ['うちゅうきかん']);
+        });
+
+        test('Words in reverse order', () async {
+          await expectSearch('Sakura Tanaka', ['たなかさくら']);
+        });
+
+        test('Search text without macron', () async {
+          await expectSearch('Shinzo Abe', ['あべしんぞう']);
+        });
+
+        test('Search text with macron', () async {
+          await expectSearch('Shinzō Abe', ['あべしんぞう']);
+        });
       });
 
-      test('Writing with iteration mark', () async {
-        var results = await database.properNounsDao.search('寿ゞ');
-        expect(results.length, 1);
-        expect(results[0].writing, '寿ゞ');
+      group('Romaji multiple words partial', () {
+        test('Words in order', () async {
+          await expectSearch('Tanaka Saku', ['たなかさくら']);
+          await expectSearch('Japanese Aerosp', ['うちゅうきかん']);
+        });
 
-        results = await database.properNounsDao.search('すず');
-        expect(results.length, 2);
-        expect(results[0].writing, '寿ゞ');
-        expect(results[1].reading, 'スヾキ');
-
-        results = await database.properNounsDao.search('ゝ泉');
-        expect(results.length, 1);
-        expect(results[0].writing, 'ゝ泉');
-      });
-
-      test('Reading romaji complete', () async {
-        final results = await database.properNounsDao.search('toukyou');
-        expect(results.length, 1);
-        expect(results[0].writing, '東京');
-      });
-
-      test('Reading romaji partial', () async {
-        final results = await database.properNounsDao.search('touky');
-        expect(results.length, 1);
-        expect(results[0].writing, '東京');
-      });
-
-      test('Romaji complete', () async {
-        var results = await database.properNounsDao.search('Sakura');
-        expect(results.length, 2);
-        expect(results[0].reading, 'さくら');
-        expect(results[1].reading, 'たなかさくら');
-
-        results = await database.properNounsDao.search('sakura');
-        expect(results.length, 2);
-        expect(results[0].reading, 'さくら');
-        expect(results[1].reading, 'たなかさくら');
-
-        results = await database.properNounsDao.search('Venus');
-        expect(results.length, 1);
-        expect(results[0].reading, 'ヴィナス');
-
-        results = await database.properNounsDao.search('venus');
-        expect(results.length, 1);
-        expect(results[0].reading, 'ヴィナス');
-
-        results = await database.properNounsDao.search('jaxa');
-        expect(results.length, 1);
-        expect(results[0].reading, 'うちゅうきかん');
-      });
-
-      test('Romaji partial', () async {
-        var results = await database.properNounsDao.search('Saku');
-        expect(results.length, 2);
-        expect(results[0].reading, 'さくら');
-        expect(results[1].reading, 'たなかさくら');
-
-        results = await database.properNounsDao.search('saku');
-        expect(results.length, 2);
-        expect(results[0].reading, 'さくら');
-        expect(results[1].reading, 'たなかさくら');
-
-        results = await database.properNounsDao.search('Ven');
-        expect(results.length, 1);
-        expect(results[0].reading, 'ヴィナス');
-
-        results = await database.properNounsDao.search('ven');
-        expect(results.length, 1);
-        expect(results[0].reading, 'ヴィナス');
-
-        results = await database.properNounsDao.search('jax');
-        expect(results.length, 1);
-        expect(results[0].reading, 'うちゅうきかん');
-      });
-
-      test('Romaji multiple words complete', () async {
-        var results = await database.properNounsDao.search('Sakura Tanaka');
-        expect(results.length, 1);
-        expect(results[0].reading, 'たなかさくら');
-
-        results = await database.properNounsDao.search('Tanaka Sakura');
-        expect(results.length, 1);
-        expect(results[0].reading, 'たなかさくら');
-
-        results = await database.properNounsDao.search('Japanese Aerospace');
-        expect(results.length, 1);
-        expect(results[0].reading, 'うちゅうきかん');
-
-        results = await database.properNounsDao.search('Shinzo Abe');
-        expect(results.length, 1);
-        expect(results[0].reading, 'あべしんぞう');
-
-        results = await database.properNounsDao.search('Shinzō Abe');
-        expect(results.length, 1);
-        expect(results[0].reading, 'あべしんぞう');
-      });
-
-      test('Romaji multiple words partial', () async {
-        var results = await database.properNounsDao.search('Sakura Tana');
-        expect(results.length, 1);
-        expect(results[0].reading, 'たなかさくら');
-
-        results = await database.properNounsDao.search('Tanaka Saku');
-        expect(results.length, 1);
-        expect(results[0].reading, 'たなかさくら');
-
-        results = await database.properNounsDao.search('Japanese Aerosp');
-        expect(results.length, 1);
-        expect(results[0].reading, 'うちゅうきかん');
+        test('Words in reverse order', () async {
+          await expectSearch('Sakura Tana', ['たなかさくら']);
+        });
       });
 
       test('Searching only symbols', () async {

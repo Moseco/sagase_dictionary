@@ -79,29 +79,36 @@ void main() {
       await database.close();
     });
 
-    test('get', () async {
-      final dictionaryList = await database.predefinedDictionaryListsDao.get(0);
-      expect(dictionaryList.name, 'Vocab');
-      expect(dictionaryList.vocab, [1000160, 1000220]);
-      expect(dictionaryList.kanji, []);
-      expect(dictionaryList.grammar, []);
+    group('get', () {
+      test('Vocab list', () async {
+        final dictionaryList =
+            await database.predefinedDictionaryListsDao.get(0);
+        expect(dictionaryList.name, 'Vocab');
+        expect(dictionaryList.vocab, [1000160, 1000220]);
+        expect(dictionaryList.kanji, []);
+        expect(dictionaryList.grammar, []);
+      });
 
-      final dictionaryList2 =
-          await database.predefinedDictionaryListsDao.get(1);
-      expect(dictionaryList2.name, 'Kanji');
-      expect(dictionaryList2.vocab, []);
-      expect(
-        dictionaryList2.kanji,
-        ['亜'.kanjiCodePoint(), '悪'.kanjiCodePoint()],
-      );
-      expect(dictionaryList2.grammar, []);
+      test('Kanji list', () async {
+        final dictionaryList =
+            await database.predefinedDictionaryListsDao.get(1);
+        expect(dictionaryList.name, 'Kanji');
+        expect(dictionaryList.vocab, []);
+        expect(
+          dictionaryList.kanji,
+          ['亜'.kanjiCodePoint(), '悪'.kanjiCodePoint()],
+        );
+        expect(dictionaryList.grammar, []);
+      });
 
-      final dictionaryList3 =
-          await database.predefinedDictionaryListsDao.get(2);
-      expect(dictionaryList3.name, 'Grammar');
-      expect(dictionaryList3.vocab, []);
-      expect(dictionaryList3.kanji, []);
-      expect(dictionaryList3.grammar, [1, 2]);
+      test('Grammar list', () async {
+        final dictionaryList =
+            await database.predefinedDictionaryListsDao.get(2);
+        expect(dictionaryList.name, 'Grammar');
+        expect(dictionaryList.vocab, []);
+        expect(dictionaryList.kanji, []);
+        expect(dictionaryList.grammar, [1, 2]);
+      });
     });
 
     test('getAll', () async {
@@ -142,13 +149,14 @@ void main() {
       expect(dictionaryLists[2].name, 'Grammar');
     });
 
-    test('exists', () async {
-      final doesNotExist =
-          await database.predefinedDictionaryListsDao.exists(3);
-      expect(doesNotExist, false);
+    group('exists', () {
+      test('List does not exist', () async {
+        expect(await database.predefinedDictionaryListsDao.exists(3), false);
+      });
 
-      final doesExist = await database.predefinedDictionaryListsDao.exists(0);
-      expect(doesExist, true);
+      test('List exists', () async {
+        expect(await database.predefinedDictionaryListsDao.exists(0), true);
+      });
     });
   });
 }

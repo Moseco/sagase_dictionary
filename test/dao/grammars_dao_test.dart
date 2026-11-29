@@ -23,6 +23,15 @@ void main() {
       await database.close();
     });
 
+    Future<void> addSpacedRepetitionData(int id, FrontType frontType) async {
+      await database.spacedRepetitionDatasDao.set(
+        SpacedRepetitionData.initial(
+          dictionaryItem: await database.grammarsDao.get(id),
+          frontType: frontType,
+        ),
+      );
+    }
+
     test('get', () async {
       final grammar = await database.grammarsDao.get(1);
       expect(grammar.id, 1);
@@ -63,12 +72,7 @@ void main() {
         });
 
         test('Spaced repetition some exist', () async {
-          await database.spacedRepetitionDatasDao.set(
-            SpacedRepetitionData.initial(
-              dictionaryItem: await database.grammarsDao.get(1),
-              frontType: FrontType.japanese,
-            ),
-          );
+          await addSpacedRepetitionData(1, FrontType.japanese);
 
           final grammarList = await database.grammarsDao.getAll(
             [1, 2],
@@ -89,18 +93,8 @@ void main() {
         });
 
         test('Spaced repetition all exist', () async {
-          await database.spacedRepetitionDatasDao.set(
-            SpacedRepetitionData.initial(
-              dictionaryItem: await database.grammarsDao.get(1),
-              frontType: FrontType.japanese,
-            ),
-          );
-          await database.spacedRepetitionDatasDao.set(
-            SpacedRepetitionData.initial(
-              dictionaryItem: await database.grammarsDao.get(2),
-              frontType: FrontType.japanese,
-            ),
-          );
+          await addSpacedRepetitionData(1, FrontType.japanese);
+          await addSpacedRepetitionData(2, FrontType.japanese);
 
           final grammarList = await database.grammarsDao.getAll(
             [1, 2],
@@ -129,30 +123,10 @@ void main() {
         });
 
         test('Spaced repetition both exist for all', () async {
-          await database.spacedRepetitionDatasDao.set(
-            SpacedRepetitionData.initial(
-              dictionaryItem: await database.grammarsDao.get(1),
-              frontType: FrontType.japanese,
-            ),
-          );
-          await database.spacedRepetitionDatasDao.set(
-            SpacedRepetitionData.initial(
-              dictionaryItem: await database.grammarsDao.get(1),
-              frontType: FrontType.english,
-            ),
-          );
-          await database.spacedRepetitionDatasDao.set(
-            SpacedRepetitionData.initial(
-              dictionaryItem: await database.grammarsDao.get(2),
-              frontType: FrontType.japanese,
-            ),
-          );
-          await database.spacedRepetitionDatasDao.set(
-            SpacedRepetitionData.initial(
-              dictionaryItem: await database.grammarsDao.get(2),
-              frontType: FrontType.english,
-            ),
-          );
+          await addSpacedRepetitionData(1, FrontType.japanese);
+          await addSpacedRepetitionData(1, FrontType.english);
+          await addSpacedRepetitionData(2, FrontType.japanese);
+          await addSpacedRepetitionData(2, FrontType.english);
 
           final grammarList = await database.grammarsDao.getAll(
             [1, 2],
