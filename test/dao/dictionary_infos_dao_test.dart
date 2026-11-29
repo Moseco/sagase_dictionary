@@ -15,23 +15,26 @@ void main() {
       await database.close();
     });
 
-    test('Empty database', () async {
-      final info = await database.dictionaryInfosDao.get();
-      expect(info, null);
-    });
+    group('get', () {
+      test('Returns null for an empty database', () async {
+        final info = await database.dictionaryInfosDao.get();
+        expect(info, null);
+      });
 
-    test('Dictionary info exists', () async {
-      // Manually insert dictionary version into database
-      await database.into(database.dictionaryInfos).insert(
-            DictionaryInfosCompanion(
-              version: drift.Value(SagaseDictionaryConstants.dictionaryVersion),
-            ),
-          );
+      test('Returns the stored dictionary info', () async {
+        // Manually insert dictionary version into database
+        await database.into(database.dictionaryInfos).insert(
+              DictionaryInfosCompanion(
+                version:
+                    drift.Value(SagaseDictionaryConstants.dictionaryVersion),
+              ),
+            );
 
-      // Get dictionary version
-      final info = await database.dictionaryInfosDao.get();
-      expect(info, isNotNull);
-      expect(info!.version, SagaseDictionaryConstants.dictionaryVersion);
+        // Get dictionary version
+        final info = await database.dictionaryInfosDao.get();
+        expect(info, isNotNull);
+        expect(info!.version, SagaseDictionaryConstants.dictionaryVersion);
+      });
     });
   });
 }
