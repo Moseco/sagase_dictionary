@@ -229,6 +229,10 @@ class VocabsDao extends DatabaseAccessor<AppDatabase> with _$VocabsDaoMixin {
     );
 
     final primaryPair = matchingWriting.ref(db.vocabWritings.primaryPair);
+    final primaryPairRanks = _primaryPairRanks(
+      primaryPair,
+      primaryPair & matchingWriting.ref(db.vocabWritings.writing).equals(text),
+    );
     final query = db.select(db.vocabs).join([
       innerJoin(
         matchingWriting,
@@ -236,9 +240,9 @@ class VocabsDao extends DatabaseAccessor<AppDatabase> with _$VocabsDaoMixin {
         useColumns: false,
       ),
     ])
-      ..addColumns([primaryPair])
+      ..addColumns(primaryPairRanks)
       ..orderBy([
-        OrderingTerm.desc(primaryPair),
+        ...primaryPairRanks.map(OrderingTerm.desc),
         OrderingTerm.desc(db.vocabs.common),
         OrderingTerm.desc(db.vocabs.frequencyScore),
       ])
@@ -259,7 +263,11 @@ class VocabsDao extends DatabaseAccessor<AppDatabase> with _$VocabsDaoMixin {
       'matching_reading',
     );
 
-    final primaryPair = matchingReading.ref(db.vocabReadings.primaryPair);
+    final mainReading = _isMainReading(matchingReading);
+    final primaryPairRanks = _primaryPairRanks(
+      mainReading,
+      mainReading & matchingReading.ref(db.vocabReadings.reading).equals(text),
+    );
     final query = db.select(db.vocabs).join([
       innerJoin(
         matchingReading,
@@ -267,9 +275,9 @@ class VocabsDao extends DatabaseAccessor<AppDatabase> with _$VocabsDaoMixin {
         useColumns: false,
       ),
     ])
-      ..addColumns([primaryPair])
+      ..addColumns(primaryPairRanks)
       ..orderBy([
-        OrderingTerm.desc(primaryPair),
+        ...primaryPairRanks.map(OrderingTerm.desc),
         OrderingTerm.desc(db.vocabs.common),
         OrderingTerm.desc(db.vocabs.frequencyScore),
       ])
@@ -305,7 +313,14 @@ class VocabsDao extends DatabaseAccessor<AppDatabase> with _$VocabsDaoMixin {
     );
 
     final primaryPairWriting = matchWriting.ref(db.vocabWritings.primaryPair);
-    final primaryPairReading = matchReading.ref(db.vocabReadings.primaryPair);
+    final primaryPairReading = _isMainReading(matchReading);
+    final primaryPairRanks = _primaryPairRanks(
+      primaryPairWriting | primaryPairReading,
+      (primaryPairWriting &
+              matchWriting.ref(db.vocabWritings.writing).equals(writingText)) |
+          (primaryPairReading &
+              matchReading.ref(db.vocabReadings.reading).equals(readingText)),
+    );
     final query = db.select(db.vocabs).join([
       innerJoin(
         matchWriting,
@@ -318,9 +333,9 @@ class VocabsDao extends DatabaseAccessor<AppDatabase> with _$VocabsDaoMixin {
         useColumns: false,
       ),
     ])
-      ..addColumns([primaryPairWriting, primaryPairReading])
+      ..addColumns(primaryPairRanks)
       ..orderBy([
-        OrderingTerm.desc(primaryPairWriting | primaryPairReading),
+        ...primaryPairRanks.map(OrderingTerm.desc),
         OrderingTerm.desc(db.vocabs.common),
         OrderingTerm.desc(db.vocabs.frequencyScore),
       ])
@@ -390,7 +405,10 @@ class VocabsDao extends DatabaseAccessor<AppDatabase> with _$VocabsDaoMixin {
 
         final minReadingRomajiLength =
             searchReading.ref(db.vocabReadings.readingRomaji).length.min();
-        final primaryPair = searchReading.ref(db.vocabReadings.primaryPair);
+        final shortestMatchRank = _shortestMatchRank(
+          searchReading.ref(db.vocabReadings.readingRomaji).length,
+          _isMainReading(searchReading),
+        );
         final query = db.select(db.vocabs).join([
           innerJoin(
             searchReading,
@@ -398,10 +416,9 @@ class VocabsDao extends DatabaseAccessor<AppDatabase> with _$VocabsDaoMixin {
             useColumns: false,
           ),
         ])
-          ..addColumns([minReadingRomajiLength, primaryPair])
+          ..addColumns([minReadingRomajiLength, shortestMatchRank])
           ..orderBy([
-            OrderingTerm.asc(minReadingRomajiLength),
-            OrderingTerm.desc(primaryPair),
+            OrderingTerm.asc(shortestMatchRank),
             OrderingTerm.desc(db.vocabs.common),
             OrderingTerm.desc(db.vocabs.frequencyScore),
           ])
@@ -464,9 +481,13 @@ class VocabsDao extends DatabaseAccessor<AppDatabase> with _$VocabsDaoMixin {
           'search_reading',
         );
 
-        final minReadingLength =
-            searchReading.ref(db.vocabReadings.reading).length.min();
-        final primaryPair = searchReading.ref(db.vocabReadings.primaryPair);
+        final mainReading = _isMainReading(searchReading);
+        final shortestMatchRank = _shortestMatchRank(
+          searchReading.ref(db.vocabReadings.reading).length,
+          mainReading,
+          exactMainForm: mainReading &
+              searchReading.ref(db.vocabReadings.reading).equals(cleanedText),
+        );
         final query = db.select(db.vocabs).join([
           innerJoin(
             searchReading,
@@ -474,10 +495,9 @@ class VocabsDao extends DatabaseAccessor<AppDatabase> with _$VocabsDaoMixin {
             useColumns: false,
           ),
         ])
-          ..addColumns([minReadingLength, primaryPair])
+          ..addColumns([shortestMatchRank])
           ..orderBy([
-            OrderingTerm.asc(minReadingLength),
-            OrderingTerm.desc(primaryPair),
+            OrderingTerm.asc(shortestMatchRank),
             OrderingTerm.desc(db.vocabs.common),
             OrderingTerm.desc(db.vocabs.frequencyScore),
           ])
@@ -501,9 +521,13 @@ class VocabsDao extends DatabaseAccessor<AppDatabase> with _$VocabsDaoMixin {
           'search_writing',
         );
 
-        final minWritingLength =
-            searchWriting.ref(db.vocabWritings.writing).length.min();
-        final primaryPair = searchWriting.ref(db.vocabWritings.primaryPair);
+        final primaryWriting = searchWriting.ref(db.vocabWritings.primaryPair);
+        final shortestMatchRank = _shortestMatchRank(
+          searchWriting.ref(db.vocabWritings.writing).length,
+          primaryWriting,
+          exactMainForm: primaryWriting &
+              searchWriting.ref(db.vocabWritings.writing).equals(cleanedText),
+        );
         final query = db.select(db.vocabs).join([
           innerJoin(
             searchWriting,
@@ -511,10 +535,9 @@ class VocabsDao extends DatabaseAccessor<AppDatabase> with _$VocabsDaoMixin {
             useColumns: false,
           ),
         ])
-          ..addColumns([minWritingLength, primaryPair])
+          ..addColumns([shortestMatchRank])
           ..orderBy([
-            OrderingTerm.asc(minWritingLength),
-            OrderingTerm.desc(primaryPair),
+            OrderingTerm.asc(shortestMatchRank),
             OrderingTerm.desc(db.vocabs.common),
             OrderingTerm.desc(db.vocabs.frequencyScore),
           ])
@@ -527,6 +550,47 @@ class VocabsDao extends DatabaseAccessor<AppDatabase> with _$VocabsDaoMixin {
         return _getAllFromBase(baseList);
       }
     }
+  }
+
+  // Ranks vocab with a primary form matching the text as given first, then vocab
+  // with a primary form only matching through the search form (バレエ has the same search form as バレー)
+  // Aggregated because a bare column would come from an arbitrary matching row
+  List<Expression<bool>> _primaryPairRanks(
+    Expression<bool> primaryPair,
+    Expression<bool> exactPrimaryPair,
+  ) {
+    return [exactPrimaryPair.max(), primaryPair.max()];
+  }
+
+  // A reading counts as a main form if it is in the primary pair or is the first reading
+  // They differ with re_nokanji or re_restr (鯵 has the primary pair 鯵/あじ but its first reading is アジ)
+  // Readings are inserted in order so the first one has the lowest id
+  Expression<bool> _isMainReading(Subquery<VocabReading> matchingReading) {
+    final firstReading = db.alias(db.vocabReadings, 'first_reading');
+    final firstReadingId = subqueryExpression<int>(
+      selectOnly(firstReading)
+        ..addColumns([firstReading.id.min()])
+        ..where(firstReading.vocabId
+            .equalsExp(matchingReading.ref(db.vocabReadings.vocabId))),
+    );
+    return matchingReading.ref(db.vocabReadings.primaryPair) |
+        matchingReading.ref(db.vocabReadings.id).equalsExp(firstReadingId);
+  }
+
+  // Ranks vocab by their shortest match, then by whether one of those shortest matches is a main form
+  // matching the text as given, then by whether one is a main form only matching through the search form
+  // (searching アジ ranks 鯵 with its first reading アジ above 味 with its primary reading あじ)
+  // length * 3 - mainForm - exactMainForm keeps length as the main sort with the forms as tie breakers
+  // Aggregated because a bare column would come from an arbitrary matching row
+  Expression<int> _shortestMatchRank(
+    Expression<int> length,
+    Expression<bool> mainForm, {
+    Expression<bool> exactMainForm = const Constant(false),
+  }) {
+    return (length * const Constant(3) -
+            mainForm.dartCast<int>() -
+            exactMainForm.dartCast<int>())
+        .min();
   }
 
   Future<List<Vocab>> _searchByDefinition(
