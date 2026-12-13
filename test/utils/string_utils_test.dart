@@ -41,6 +41,28 @@ void main() {
       });
     });
 
+    group('containsKanji', () {
+      test('Kanji alone or mixed with other characters', () {
+        expect('明白'.containsKanji(), true);
+        expect('行く'.containsKanji(), true);
+        expect('お茶する'.containsKanji(), true);
+        expect('ＡＶ女優'.containsKanji(), true);
+      });
+
+      test('Kanji outside the basic CJK block', () {
+        expect('𠮟る'.containsKanji(), true);
+        expect('々'.containsKanji(), true);
+      });
+
+      test('No kanji', () {
+        expect(''.containsKanji(), false);
+        expect('いける'.containsKanji(), false);
+        expect('Ｔシャツ'.containsKanji(), false);
+        expect('χ'.containsKanji(), false);
+        expect('ＧＮＵ'.containsKanji(), false);
+      });
+    });
+
     group('fromKanjiCodePoint', () {
       test('Reverses kanjiCodePoint', () {
         expect(

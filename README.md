@@ -16,8 +16,8 @@ Prepare source files to be placed in ```example/input_files/```
     - Version used: kanjidic2 containing all 13,108 kanji
 - [accents.txt](https://github.com/mifunetoshiro/kanjium/blob/master/data/source_files/raw/accents.txt)
     - Pitch accent information
-- frequency_list.txt
-    - Frequency list file in the format frequency score (higher is more frequent), tab, and then the lemma (e.g., "22100273	月")
+- [jiten_freq_global.json](https://jiten.moe/frequency-dictionaries)
+    - Version used: Jiten global frequency list, Yomitan download, with term_meta_bank_1.json renamed
 - [enamdict_utf-8](http://www.edrdg.org/enamdict/enamdict_doc.html)
     - Proper nouns
 - [kradfile](https://www.edrdg.org/krad/kradinf.html)
@@ -49,6 +49,6 @@ Thanks to the [KanjiVG project](http://kanjivg.tagaini.net/) for the kanji strok
 
 Thanks to [mifunetoshiro on Github](https://github.com/mifunetoshiro/kanjium) for providing the pitch accent data.
 
-Thank to [Wiktionary and Wikipedia](https://en.wiktionary.org/wiki/Wiktionary:Frequency_lists/Japanese) for the frequency data.
+Thanks to [Jiten](https://jiten.moe) for the frequency data, licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 
 Thanks to the [contributors on Github](https://github.com/donkuri/Kaishi) for creating the Kaishi 1.5k vocab list.

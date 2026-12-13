@@ -23,6 +23,7 @@ class DictionaryBuilder {
   static final _properNounTypesRegex = RegExp(r'^[a-z]+(,[a-z]+)*$');
 
   // Entry point for creating the dictionary
+  // frequencyList is the term_meta_bank_1.json of Jiten's global frequency list in Yomitan format
   static Future<void> createDictionary(
     AppDatabase db,
     String vocabDict,
@@ -89,6 +90,7 @@ class DictionaryBuilder {
   }
 
   // Creates the vocab database from the raw dictionary file
+  // frequencyList is the term_meta_bank_1.json of Jiten's global frequency list in Yomitan format
   @visibleForTesting
   static Future<void> createVocabDictionary(
     AppDatabase db,
@@ -382,69 +384,7 @@ class DictionaryBuilder {
 
     // Add frequency information to vocab
     if (showProgress) stdout.write('\nFrequency progress 0%');
-    await db.transaction(() async {
-      final frequencyLines = frequencyList.split('\n');
-
-      for (int i = 0; i < frequencyLines.length; i++) {
-        if (showProgress) {
-          double currentProgress = i / frequencyLines.length;
-          if (currentProgress != progress) {
-            progress = currentProgress;
-            stdout.write(
-              '\rFrequency progress ${(progress * 100).toStringAsFixed(0)}%',
-            );
-          }
-        }
-        final line = frequencyLines[i].trim();
-        if (line.isEmpty) continue;
-        List<String> parts = line.split('\t');
-        if (parts.length < 2) continue;
-
-        int score = int.parse(parts[0].trim());
-        String lemma = parts[1].trim();
-
-        List<Vocab> results = _kanaKit.isKana(lemma)
-            ? await db.vocabsDao.getByReading(lemma)
-            : await db.vocabsDao.getByWriting(lemma);
-
-        for (var vocab in results) {
-          // Don't replace a higher score
-          if (vocab.frequencyScore > score) continue;
-
-          bool updateVocab = false;
-          if (_kanaKit.isKana(lemma)) {
-            if (vocab.isUsuallyKanaAlone() || vocab.primaryWriting == null) {
-              // Confirm lemma shows up in readings (prevents kana conversion problems)
-              // Search-only readings are skipped as a lemma matching one usually belongs to a different vocab
-              for (var reading in vocab.readings) {
-                if (reading.reading == lemma && !reading.isSearchOnlyForm) {
-                  updateVocab = true;
-                  break;
-                }
-              }
-            }
-          } else {
-            // Confirm lemma shows up in writings (prevents kana conversion problems)
-            // Search-only writings are skipped as a lemma matching one usually belongs to a different vocab
-            for (var writing in vocab.writings!) {
-              if (writing.writing == lemma && !writing.isSearchOnlyForm) {
-                updateVocab = true;
-                break;
-              }
-            }
-          }
-
-          if (updateVocab) {
-            await (db.update(db.vocabs)..where((v) => v.id.equals(vocab.id)))
-                .write(
-              VocabsCompanion(
-                frequencyScore: Value(score),
-              ),
-            );
-          }
-        }
-      }
-    });
+    await _addFrequencyScores(db, frequencyList, showProgress: showProgress);
 
     // Complete cross references
     if (showProgress) stdout.write('\nCross reference progress 0%');
@@ -517,6 +457,200 @@ class DictionaryBuilder {
         );
       }
     });
+  }
+
+  // Sets the frequency score of vocab from Jiten's global frequency list in Yomitan format
+  // The score is the max rank minus the best rank of the vocab, so higher means more frequent
+  // and 0 means no data
+  static Future<void> _addFrequencyScores(
+    AppDatabase db,
+    String frequencyList, {
+    bool showProgress = false,
+  }) async {
+    final items = _parseFrequencyList(frequencyList);
+    if (items.isEmpty) return;
+
+    // The last rank is the bucket for forms with a score of zero so it is ignored
+    final maxRank = items.map((item) => item.rank).reduce(max);
+
+    int progress = 0;
+    void reportProgress(int done) {
+      if (!showProgress) return;
+      final currentProgress = done * 100 ~/ (items.length * 2);
+      if (currentProgress == progress) return;
+      progress = currentProgress;
+      stdout.write('\rFrequency progress $progress%');
+    }
+
+    await db.transaction(() async {
+      final writingsByText = <String, List<VocabWriting>>{};
+      final vocabWithRegularWriting = <int>{};
+      final vocabWithKanjiInRegularWriting = <int>{};
+      for (final writing in await db.select(db.vocabWritings).get()) {
+        (writingsByText[writing.writing] ??= []).add(writing);
+        if (!writing.isSearchOnlyForm) {
+          vocabWithRegularWriting.add(writing.vocabId);
+          if (writing.writing.containsKanji()) {
+            vocabWithKanjiInRegularWriting.add(writing.vocabId);
+          }
+        }
+      }
+
+      final readingsByVocab = <int, Set<String>>{};
+      final vocabByRegularReading = <String, Set<int>>{};
+      for (final reading in await db.select(db.vocabReadings).get()) {
+        (readingsByVocab[reading.vocabId] ??= {}).add(reading.reading);
+        if (!reading.isSearchOnlyForm) {
+          (vocabByRegularReading[reading.reading] ??= {}).add(reading.vocabId);
+        }
+      }
+
+      // Like Vocab.isUsuallyKanaAlone, only the first definition is considered
+      final vocabWithDefinition = <int>{};
+      final usuallyKanaVocab = <int>{};
+      final definitionQuery = db.selectOnly(db.vocabDefinitions)
+        ..addColumns(
+            [db.vocabDefinitions.vocabId, db.vocabDefinitions.miscInfo])
+        ..orderBy([OrderingTerm.asc(db.vocabDefinitions.id)]);
+      for (final row in await definitionQuery.get()) {
+        final vocabId = row.read(db.vocabDefinitions.vocabId)!;
+        if (!vocabWithDefinition.add(vocabId)) continue;
+        final miscInfo = row.readWithConverter(db.vocabDefinitions.miscInfo);
+        if (miscInfo?.contains(MiscellaneousInfo.usuallyKanaAlone) ?? false) {
+          usuallyKanaVocab.add(vocabId);
+        }
+      }
+
+      final bestRanks = <int, int>{};
+      void credit(int vocabId, int rank) {
+        if (rank >= maxRank) return;
+        final bestRank = bestRanks[vocabId];
+        if (bestRank == null || rank < bestRank) bestRanks[vocabId] = rank;
+      }
+
+      final kanaOwned = <(String, int)>{};
+      final matchedBySpelling = <int>{};
+      for (int i = 0; i < items.length; i++) {
+        reportProgress(i);
+        final item = items[i];
+        final reading = item.reading;
+        if (reading == null) continue;
+
+        if (item.kanaRank) kanaOwned.add((reading, item.rank));
+
+        // Reading restrictions are ignored as Jiten pairs spellings with readings the entry restricts
+        final candidates = [
+          for (final writing in writingsByText[item.term] ?? <VocabWriting>[])
+            if (readingsByVocab[writing.vocabId]?.contains(reading) ?? false)
+              writing,
+        ];
+        // Search-only forms are a fallback as an item matching one usually belongs to the vocab
+        // that has it as a regular form
+        var chosen =
+            candidates.where((writing) => !writing.isSearchOnlyForm).toList();
+        if (chosen.isEmpty) chosen = candidates;
+        final vocabWithReading = vocabByRegularReading[reading] ?? <int>{};
+        final withRegularReading = chosen
+            .where((writing) => vocabWithReading.contains(writing.vocabId))
+            .toList();
+        if (withRegularReading.isNotEmpty) chosen = withRegularReading;
+        for (final writing in chosen) {
+          credit(writing.vocabId, item.rank);
+          matchedBySpelling.add(writing.vocabId);
+        }
+      }
+
+      // Jiten gives each kana spelling to the most frequent entry written that way. A kana rank item
+      // with the same kana and rank means the item is that entry's kana usage, so it is skipped even
+      // if that entry is missing from the dictionary
+      for (int i = 0; i < items.length; i++) {
+        reportProgress(items.length + i);
+        final item = items[i];
+        if (item.reading != null) continue;
+        if (item.rank >= maxRank ||
+            kanaOwned.contains((item.term, item.rank))) {
+          continue;
+        }
+
+        // Vocab matched by a spelling above, even one with the max rank, are a different entry as
+        // Jiten has a kanji spelling for them
+        final candidates = [
+          for (final vocabId in vocabByRegularReading[item.term] ?? <int>{})
+            if (!matchedBySpelling.contains(vocabId)) vocabId,
+        ];
+        // The item's entry is never written in kanji, so kanji words are skipped unless usually
+        // written in kana. Writings without kanji (like Greek letters and acronyms) do not rule a
+        // vocab out
+        var chosen = candidates
+            .where((vocabId) =>
+                usuallyKanaVocab.contains(vocabId) ||
+                !vocabWithRegularWriting.contains(vocabId))
+            .toList();
+        if (chosen.isEmpty) {
+          chosen = candidates
+              .where((vocabId) =>
+                  !vocabWithKanjiInRegularWriting.contains(vocabId))
+              .toList();
+        }
+        for (final vocabId in chosen) {
+          credit(vocabId, item.rank);
+        }
+      }
+
+      await db.batch((batch) {
+        for (final MapEntry(key: vocabId, value: rank) in bestRanks.entries) {
+          batch.update(
+            db.vocabs,
+            VocabsCompanion(frequencyScore: Value(maxRank - rank)),
+            where: (vocab) => vocab.id.equals(vocabId),
+          );
+        }
+      });
+    });
+  }
+
+  // Parses the term_meta_bank_1.json of Jiten's frequency list in Yomitan format
+  // It is a JSON array of [term, 'freq', data] items where data is one of
+  //   {value, displayValue} for a plain kana spelling, credited by Jiten to the most frequent
+  //     entry ever written that way
+  //   {reading, frequency: {value, displayValue}} for the kanji spelling term, or if
+  //     displayValue ends with ㋕, for the entry of term when written in kana as reading
+  // The value is a rank where 1 is the most frequent and tied items share a rank
+  static List<_FrequencyItem> _parseFrequencyList(String frequencyList) {
+    final json = jsonDecode(frequencyList);
+    if (json is! List) {
+      throw FormatException('Frequency list is not a JSON array');
+    }
+
+    return [
+      for (final item in json)
+        switch (item) {
+          [
+            String term,
+            'freq',
+            {
+              'reading': String reading,
+              'frequency': {
+                'value': int rank,
+                'displayValue': String displayValue,
+              },
+            },
+          ]
+              when rank > 0 =>
+            (
+              term: term,
+              reading: reading,
+              rank: rank,
+              kanaRank: displayValue.endsWith('㋕'),
+            ),
+          [String term, 'freq', Map data && {'value': int rank}]
+              when rank > 0 && !data.containsKey('reading') =>
+            (term: term, reading: null, rank: rank, kanaRank: false),
+          _ => throw FormatException(
+              'Invalid frequency list item: ${jsonEncode(item)}',
+            ),
+        },
+    ];
   }
 
   // Finds the vocab that a cross reference or antonym refers to
@@ -2857,6 +2991,15 @@ class DictionaryBuilder {
     }
   }
 }
+
+// A rank from Jiten's frequency list (see DictionaryBuilder._parseFrequencyList)
+// kanaRank is true when it is the rank of the entry of term when written in kana as reading
+typedef _FrequencyItem = ({
+  String term,
+  String? reading,
+  int rank,
+  bool kanaRank,
+});
 
 class _KanjiReadingMeaning {
   List<String> meanings;
