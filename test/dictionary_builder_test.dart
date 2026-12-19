@@ -63,7 +63,7 @@ void main() {
         test('Properties', () {
           expect(vocab.pos, [PartOfSpeech.adjectiveNa]);
           expect(vocab.common, true);
-          expect(vocab.frequencyScore, 15145);
+          expect(vocab.frequencyScore, 408944);
         });
 
         test('Writings', () {
@@ -262,7 +262,7 @@ void main() {
         test('Properties', () {
           expect(vocab.pos, [PartOfSpeech.verbGodanKS]);
           expect(vocab.common, true);
-          expect(vocab.frequencyScore, 0);
+          expect(vocab.frequencyScore, 413201);
         });
 
         test('Writings', () {
@@ -580,7 +580,7 @@ void main() {
         test('Properties', () {
           expect(vocab.pos![0], PartOfSpeech.adjectiveI);
           expect(vocab.common, false);
-          expect(vocab.frequencyScore, 0);
+          expect(vocab.frequencyScore, 368017);
         });
 
         test('Writings', () {
@@ -746,37 +746,98 @@ void main() {
       });
 
       group('Frequency', () {
-        test('Kanji lemma goes to the vocab where it is a regular writing',
+        // The score is the max rank in shortFrequencyListData minus the best rank of the vocab
+        const maxRank = 415325;
+
+        Future<int> score(int id) async =>
+            (await database.vocabsDao.get(id)).frequencyScore;
+
+        test(
+            'Kanji spelling item goes to the vocab with the writing and reading',
             () async {
-          final vocab = await database.vocabsDao.get(1502560);
-          expect(vocab.frequencyScore, 68874);
+          expect(await score(1502560), maxRank - 7310);
+          // 味/あじ goes to 1526960 but not to 2258680, which has 味 with the reading み
+          expect(await score(1526960), maxRank - 986);
+          expect(await score(2258680), maxRank - 15417);
         });
 
-        test('Kanji lemma skips the vocab where it is a search-only writing',
+        test(
+            'Kanji spelling item skips a vocab where it is a search-only writing',
             () async {
-          final vocab = await database.vocabsDao.get(2865888);
-          expect(vocab.writings![1].info, [WritingInfo.searchOnlyForm]);
-          expect(vocab.frequencyScore, 0);
+          // 味/み goes to 2258680 but not 2258670, which has 味 as a search-only writing
+          // 2258670 only gets the plain み item, which skips vocab matched by a spelling
+          final vocab = await database.vocabsDao.get(2258670);
+          expect(vocab.writings![0].info, [WritingInfo.searchOnlyForm]);
+          expect(await score(2258680), maxRank - 15417);
+          expect(vocab.frequencyScore, maxRank - 7106);
         });
 
-        test('Kana lemma goes to the vocab where it is a regular reading',
+        test(
+            'Kanji spelling item goes to a search-only writing if nothing else has it',
             () async {
-          final vocab = await database.vocabsDao.get(1099230);
-          expect(vocab.frequencyScore, 19072);
+          final vocab = await database.vocabsDao.get(1631370);
+          expect(vocab.writings![0].info, [WritingInfo.searchOnlyForm]);
+          expect(vocab.frequencyScore, maxRank - 1136);
         });
 
-        test('Kana lemma skips the vocab where it is a search-only reading',
+        test('Kana rank item goes to the kanji vocab written in kana',
+            () async {
+          // 鯵 is better ranked written as アジ than as 鯵
+          expect(await score(1586400), maxRank - 45238);
+          expect(await score(1310500), maxRank - 1351);
+        });
+
+        test('Plain kana item with a kana rank item does not go to other vocab',
+            () async {
+          // アジ is the kana usage of 鯵 so 1015830 (アジ, agitation) gets nothing
+          expect(await score(1015830), 0);
+        });
+
+        test('Plain kana item goes to the vocab where it is a regular reading',
+            () async {
+          expect(await score(1099230), maxRank - 7524);
+          expect(await score(2067590), maxRank - 47308);
+        });
+
+        test(
+            'Plain kana item skips the vocab where it is a search-only reading',
             () async {
           final vocab = await database.vocabsDao.get(2478630);
+          expect(vocab.readings[1].reading, 'バット');
           expect(vocab.readings[1].info, [ReadingInfo.searchOnlyForm]);
           expect(vocab.frequencyScore, 0);
         });
 
-        test('Kana lemma goes to a vocab whose writings are all search-only',
+        test(
+            'Plain kana item goes to a vocab whose writings are all search-only',
             () async {
           final vocab = await database.vocabsDao.get(1006980);
           expect(vocab.writings![0].info, [WritingInfo.searchOnlyForm]);
-          expect(vocab.frequencyScore, 22186);
+          expect(vocab.frequencyScore, maxRank - 2612);
+        });
+
+        test('Plain kana item skips vocab matched by a kanji spelling item',
+            () async {
+          // The plain あじ item is a better rank and 鯵 is usually written in kana, but 鯵/アジ
+          // shows that 1586400 is a different entry
+          expect(await score(1586400), maxRank - 45238);
+        });
+
+        test('Plain kana item goes to every kana-only vocab with it', () async {
+          expect(await score(1001090), maxRank - 90);
+          expect(await score(2759530), maxRank - 90);
+        });
+
+        test('Best rank wins', () async {
+          // 行く is better ranked written as ゆく than as 行く
+          expect(await score(1578850), maxRank - 2124);
+          // 明白 is better ranked as 明白 than written as めいはく
+          expect(await score(1000220), maxRank - 6381);
+        });
+
+        test('Max rank items give no score', () async {
+          // モノ質/ものしち and ものしち only have the max rank, which is the bucket for forms with a score of zero
+          expect(await score(2865888), 0);
         });
       });
 
@@ -1525,6 +1586,136 @@ void main() {
     });
   });
 
+  group('DictionaryBuilderFrequencyTest', () {
+    group('Plain kana item candidates', () {
+      late Map<int, int> scores;
+
+      setUpAll(() async {
+        scores = await _buildFrequencyScores('''[
+["あじ","freq",{"value":10,"displayValue":"10㋕"}],
+["み","freq",{"value":20,"displayValue":"20㋕"}],
+["めいはく","freq",{"value":30,"displayValue":"30㋕"}],
+["ティーシャツ","freq",{"value":40,"displayValue":"40㋕"}],
+["ものしち","freq",{"value":100,"displayValue":"100㋕"}]
+]''');
+      });
+
+      test('Prefers usually kana vocab', () {
+        // Scores use the max rank of this list
+        expect(scores[1586400], 90);
+        expect(scores[1526960], 0);
+      });
+
+      test('Prefers vocab without a regular writing', () {
+        expect(scores[2258670], 80);
+        expect(scores[2258680], 0);
+      });
+
+      test('Skips vocab with kanji in a regular writing', () {
+        // 明白 is not usually written in kana, so めいはく belongs to a word missing from the dictionary
+        expect(scores[1000220], 0);
+      });
+
+      test('Goes to vocab whose regular writings have no kanji', () {
+        expect(scores[1000160], 60);
+      });
+    });
+
+    test('Plain kana item prefers kana-only vocab to vocab without kanji',
+        () async {
+      final scores = await _buildFrequencyScores(
+        '''[
+["キー","freq",{"value":10,"displayValue":"10㋕"}],
+["カイ","freq",{"value":20,"displayValue":"20㋕"}],
+["ものしち","freq",{"value":100,"displayValue":"100㋕"}]
+]''',
+        jmdict: _jmdict('''
+<entry>
+<ent_seq>1040680</ent_seq>
+<r_ele><reb>キー</reb></r_ele>
+<sense><pos>&n;</pos><gloss>key</gloss></sense>
+</entry>
+<entry>
+<ent_seq>2173830</ent_seq>
+<k_ele><keb>Χ</keb></k_ele>
+<k_ele><keb>χ</keb></k_ele>
+<r_ele><reb>カイ</reb></r_ele>
+<r_ele><reb>キー</reb></r_ele>
+<sense><pos>&n;</pos><gloss>chi</gloss></sense>
+</entry>
+'''),
+      );
+      // キー goes to the kana-only vocab, カイ to the Greek letter as nothing else has it
+      expect(scores[1040680], 90);
+      expect(scores[2173830], 80);
+    });
+
+    test('Kanji spelling item skips a vocab where it is a search-only reading',
+        () async {
+      final scores = await _buildFrequencyScores(
+        '''[
+["読手","freq",{"reading":"よみて","frequency":{"value":10,"displayValue":"10"}}],
+["読手","freq",{"reading":"どくしゅ","frequency":{"value":30,"displayValue":"30"}}],
+["ものしち","freq",{"value":100,"displayValue":"100㋕"}]
+]''',
+        jmdict: _jmdict('''
+<entry>
+<ent_seq>1456220</ent_seq>
+<k_ele><keb>読み手</keb></k_ele>
+<k_ele><keb>読手</keb></k_ele>
+<r_ele><reb>よみて</reb></r_ele>
+<sense><pos>&n;</pos><gloss>reader (person)</gloss></sense>
+</entry>
+<entry>
+<ent_seq>2866360</ent_seq>
+<k_ele><keb>読手</keb></k_ele>
+<r_ele><reb>どくしゅ</reb></r_ele>
+<r_ele><reb>よみて</reb><re_inf>&sk;</re_inf></r_ele>
+<sense><pos>&n;</pos><gloss>reader (in competitive karuta)</gloss></sense>
+</entry>
+'''),
+      );
+      // 読手/よみて goes to 1456220 only, as よみて is a search-only reading of 2866360
+      expect(scores[1456220], 90);
+      expect(scores[2866360], 70);
+    });
+
+    test('Empty list', () async {
+      final scores = await _buildFrequencyScores('[]');
+      expect(scores.values.every((score) => score == 0), true);
+    });
+
+    for (final (description, frequencyList) in [
+      ('Not JSON', 'めいはく\t1'),
+      ('Not an array', '{}'),
+      ('Item not an array', '[{"value":1}]'),
+      ('Item with two elements', '[["めいはく","freq"]]'),
+      ('Item not freq', '[["めいはく","pitch",{"value":1}]]'),
+      ('Term not a string', '[[1,"freq",{"value":1}]]'),
+      ('Value not an integer', '[["めいはく","freq",{"value":"1"}]]'),
+      ('Value below 1', '[["めいはく","freq",{"value":0}]]'),
+      (
+        'Reading without frequency',
+        '[["明白","freq",{"reading":"めいはく","value":1}]]'
+      ),
+      (
+        'Frequency without displayValue',
+        '[["明白","freq",{"reading":"めいはく","frequency":{"value":1}}]]'
+      ),
+      (
+        'Frequency as a number',
+        '[["明白","freq",{"reading":"めいはく","frequency":1}]]'
+      ),
+    ]) {
+      test('Invalid input throws: $description', () async {
+        await expectLater(
+          _buildFrequencyScores(frequencyList),
+          throwsFormatException,
+        );
+      });
+    }
+  });
+
   group('DictionaryBuilderProperNounTypeTest', () {
     late AppDatabase database;
     late List<ProperNoun> properNouns;
@@ -1565,3 +1756,30 @@ void main() {
     });
   });
 }
+
+Future<Map<int, int>> _buildFrequencyScores(
+  String frequencyList, {
+  String jmdict = shortJMdict,
+}) async {
+  final database = AppDatabase();
+  try {
+    await DictionaryBuilder.createVocabDictionary(
+      database,
+      jmdict,
+      shortPitchAccentData,
+      frequencyList,
+    );
+    return {
+      for (final vocab in await database.select(database.vocabs).get())
+        vocab.id: vocab.frequencyScore,
+    };
+  } finally {
+    await database.close();
+  }
+}
+
+String _jmdict(String entries) => '''
+<?xml version="1.0" encoding="UTF-8"?>
+<JMdict>
+$entries</JMdict>
+''';

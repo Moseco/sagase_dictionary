@@ -38,6 +38,8 @@ extension JapaneseTextHelpers on String {
   // Checks that the string is non-empty and contains only kanji
   bool isKanji() => isNotEmpty && runes.every(_isCodePointKanji);
 
+  bool containsKanji() => runes.any(_isCodePointKanji);
+
   static bool _isCodePointKanji(int codePoint) =>
       (codePoint >= 0x4E00 && codePoint <= 0x9FFF) || // CJK Unified Ideographs
       (codePoint >= 0x3400 && codePoint <= 0x4DBF) || // CJK Extension A

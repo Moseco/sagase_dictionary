@@ -2366,16 +2366,40 @@ const shortPitchAccentData = '''明白	めいはく	0
 烏	カラス	0
 ''';
 
-const shortFrequencyListData = '''15145	明白
-100	あっとゆう間に
-68874	物質
-19072	バット
-22186	それから
-35080	バレエ
-5365	いける
-50256	味
-8132	あじ
-877495	み
+// Jiten's frequency list in Yomitan format, based on real items with some ranks changed
+// The max rank 415325 is the bucket for forms with a score of zero
+const shortFrequencyListData = '''[
+["うん","freq",{"value":90,"displayValue":"90㋕"}],
+["味","freq",{"reading":"あじ","frequency":{"value":986,"displayValue":"986"}}],
+["行ける","freq",{"reading":"いける","frequency":{"value":1136,"displayValue":"1136"}}],
+["行ける","freq",{"reading":"イケる","frequency":{"value":1136,"displayValue":"1136"}}],
+["上手く行く","freq",{"reading":"うまくいく","frequency":{"value":1351,"displayValue":"1351㋕"}}],
+["うまくいく","freq",{"value":1351,"displayValue":"1351㋕"}],
+["行ける","freq",{"reading":"いける","frequency":{"value":1742,"displayValue":"1742㋕"}}],
+["いける","freq",{"value":1742,"displayValue":"1742㋕"}],
+["行く","freq",{"reading":"ゆく","frequency":{"value":2124,"displayValue":"2124㋕"}}],
+["ゆく","freq",{"value":2124,"displayValue":"2124㋕"}],
+["行く","freq",{"reading":"いく","frequency":{"value":2500,"displayValue":"2500"}}],
+["行く","freq",{"reading":"ゆく","frequency":{"value":2500,"displayValue":"2500"}}],
+["それから","freq",{"value":2612,"displayValue":"2612㋕"}],
+["あじ","freq",{"value":5000,"displayValue":"5000㋕"}],
+["明白","freq",{"reading":"めいはく","frequency":{"value":6381,"displayValue":"6381"}}],
+["み","freq",{"value":7106,"displayValue":"7106㋕"}],
+["物質","freq",{"reading":"ぶっしつ","frequency":{"value":7310,"displayValue":"7310"}}],
+["バット","freq",{"value":7524,"displayValue":"7524㋕"}],
+["味","freq",{"reading":"み","frequency":{"value":15417,"displayValue":"15417"}}],
+["バレエ","freq",{"value":30075,"displayValue":"30075㋕"}],
+["いける口","freq",{"reading":"いけるくち","frequency":{"value":44912,"displayValue":"44912"}}],
+["鯵","freq",{"reading":"アジ","frequency":{"value":45238,"displayValue":"45238㋕"}}],
+["アジ","freq",{"value":45238,"displayValue":"45238㋕"}],
+["めんこい","freq",{"value":47308,"displayValue":"47308㋕"}],
+["鯵","freq",{"reading":"あじ","frequency":{"value":86471,"displayValue":"86471"}}],
+["鯵","freq",{"reading":"アジ","frequency":{"value":86471,"displayValue":"86471"}}],
+["明白","freq",{"reading":"めいはく","frequency":{"value":242804,"displayValue":"242804㋕"}}],
+["めいはく","freq",{"value":242804,"displayValue":"242804㋕"}],
+["モノ質","freq",{"reading":"ものしち","frequency":{"value":415325,"displayValue":"415325㋕"}}],
+["ものしち","freq",{"value":415325,"displayValue":"415325㋕"}]
+]
 ''';
 
 const shortVocabListData = '''{
