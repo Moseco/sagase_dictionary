@@ -380,6 +380,13 @@ void main() {
           expect(results[0].kanji, '二');
         });
 
+        test('Full-width text and spaces', () async {
+          for (final text in ['two　radical', 'ｔｗｏ　ｒａｄｉ']) {
+            final results = await database.kanjisDao.search(text);
+            expect(results.map((e) => e.kanji), ['二'], reason: text);
+          }
+        });
+
         test('Word inside parentheses', () async {
           // Following is saved as '(kokuji)'
           final results = await database.kanjisDao.search('kokuji');
@@ -496,6 +503,54 @@ void main() {
       });
 
       group('Reading romaji complete', () {
+        test('With and without an apostrophe after ん', () async {
+          final kanji = await database.kanjisDao.getKanji('二');
+          await database.into(database.kanjiReadings).insert(
+                KanjiReadingsCompanion.insert(
+                  kanjiId: kanji!.id,
+                  reading: 'いわんや',
+                  readingRomaji: 'iwanya',
+                  type: KanjiReadingType.kun,
+                ),
+              );
+          for (final text in ['iwanya', "iwan'ya"]) {
+            final results = await database.kanjisDao.search(text);
+            expect(results.map((e) => e.kanji), ['二'], reason: text);
+          }
+        });
+
+        test('With and without a hyphen for a long vowel', () async {
+          final kanji = await database.kanjisDao.getKanji('二');
+          await database.into(database.kanjiReadings).insert(
+                KanjiReadingsCompanion.insert(
+                  kanjiId: kanji!.id,
+                  reading: 'やーど',
+                  readingRomaji: 'yaado',
+                  type: KanjiReadingType.kun,
+                ),
+              );
+          for (final text in ['yaado', 'ya-do']) {
+            final results = await database.kanjisDao.search(text);
+            expect(results.map((e) => e.kanji), ['二'], reason: text);
+          }
+        });
+
+        test('Other spellings', () async {
+          final kanji = await database.kanjisDao.getKanji('二');
+          await database.into(database.kanjiReadings).insert(
+                KanjiReadingsCompanion.insert(
+                  kanjiId: kanji!.id,
+                  reading: 'とんぼ',
+                  readingRomaji: 'tonbo',
+                  type: KanjiReadingType.kun,
+                ),
+              );
+          for (final text in ['tonbo', 'tombo']) {
+            final results = await database.kanjisDao.search(text);
+            expect(results.map((e) => e.kanji), ['二'], reason: text);
+          }
+        });
+
         test('On reading', () async {
           final results = await database.kanjisDao.search('shin');
           expect(results.length, 1);

@@ -12,7 +12,10 @@ dependencies:
   xml: ^7.0.1
   meta: ^1.16.0
   archive: ^4.0.7
-  kana_kit: ^2.1.1
+  kana_kit:
+    git:
+      url: https://github.com/Moseco/kana_kit
+      ref: 'abcceb7'
   diacritic: ^0.1.5
 
 dev_dependencies:

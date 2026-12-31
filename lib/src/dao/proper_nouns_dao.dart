@@ -81,6 +81,7 @@ class ProperNounsDao extends DatabaseAccessor<AppDatabase>
     final cleanedText = text
         .replaceAll('_', '')
         .replaceAll('%', '')
+        .replaceAll('\u3000', ' ') // Space typed by Japanese keyboards
         .toLowerCase()
         .removeDiacritics()
         .trim();
@@ -88,10 +89,12 @@ class ProperNounsDao extends DatabaseAccessor<AppDatabase>
 
     if (_kanaKit.isRomaji(cleanedText)) {
       // Romaji
-      final splits = cleanedText.splitWords();
-      if (splits.isEmpty) splits.add(cleanedText);
+      final searchRomaji = cleanedText.removeRomajiApostrophes();
+      final splits = searchRomaji.splitWords();
+      if (splits.isEmpty) splits.add(searchRomaji);
 
       if (splits.length == 1) {
+        final readingRomaji = cleanedText.normalizeRomaji();
         final lengthColumn = db.properNouns.romaji.length.iif(
           db.properNouns.romaji.like('$cleanedText%'),
           db.properNouns.readingRomaji.length,
@@ -99,13 +102,13 @@ class ProperNounsDao extends DatabaseAccessor<AppDatabase>
 
         final matchingRomajiWords = db.selectOnly(db.properNounRomajiWords)
           ..addColumns([db.properNounRomajiWords.properNounId])
-          ..where(db.properNounRomajiWords.word.like('$cleanedText%'));
+          ..where(db.properNounRomajiWords.word.like('$searchRomaji%'));
 
         return (db.select(db.properNouns)
               ..where((properNoun) => Expression.or([
                     properNoun.id.isInQuery(matchingRomajiWords),
-                    properNoun.readingRomaji.like('$cleanedText%'),
-                    properNoun.readingRomajiSimplified.like('$cleanedText%'),
+                    properNoun.readingRomaji.like('$readingRomaji%'),
+                    properNoun.readingRomajiSimplified.like('$readingRomaji%'),
                     properNoun.romaji.like('$cleanedText%'),
                   ]))
               ..orderBy([(properNoun) => OrderingTerm.asc(lengthColumn)])

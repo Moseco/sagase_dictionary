@@ -1372,6 +1372,153 @@ const shortJMdict = '''
 <gloss>counter for kinds of food, drink or medicine</gloss>
 </sense>
 </entry>
+<entry>
+<ent_seq>1358280</ent_seq>
+<k_ele>
+<keb>食べる</keb>
+<ke_pri>ichi1</ke_pri>
+<ke_pri>news2</ke_pri>
+<ke_pri>nf25</ke_pri>
+</k_ele>
+<k_ele>
+<keb>喰べる</keb>
+<ke_inf>&sK;</ke_inf>
+</k_ele>
+<r_ele>
+<reb>たべる</reb>
+<re_pri>ichi1</re_pri>
+<re_pri>news2</re_pri>
+<re_pri>nf25</re_pri>
+</r_ele>
+<sense>
+<pos>&v1;</pos>
+<pos>&vt;</pos>
+<gloss>to eat</gloss>
+</sense>
+<sense>
+<pos>&v1;</pos>
+<pos>&vt;</pos>
+<gloss>to live on (e.g. a salary)</gloss>
+<gloss>to live off</gloss>
+<gloss>to subsist on</gloss>
+</sense>
+</entry>
+<entry>
+<ent_seq>2055860</ent_seq>
+<k_ele>
+<keb>クソ食らえ</keb>
+</k_ele>
+<k_ele>
+<keb>糞食らえ</keb>
+</k_ele>
+<k_ele>
+<keb>糞喰らえ</keb>
+</k_ele>
+<k_ele>
+<keb>クソ喰らえ</keb>
+<ke_inf>&sK;</ke_inf>
+</k_ele>
+<k_ele>
+<keb>くそ食らえ</keb>
+<ke_inf>&sK;</ke_inf>
+</k_ele>
+<k_ele>
+<keb>くそ喰らえ</keb>
+<ke_inf>&sK;</ke_inf>
+</k_ele>
+<k_ele>
+<keb>糞くらえ</keb>
+<ke_inf>&sK;</ke_inf>
+</k_ele>
+<r_ele>
+<reb>くそくらえ</reb>
+</r_ele>
+<sense>
+<pos>&exp;</pos>
+<pos>&int;</pos>
+<misc>&uk;</misc>
+<gloss>eat shit!</gloss>
+<gloss>fuck off!</gloss>
+<gloss>fuck you!</gloss>
+</sense>
+</entry>
+<entry>
+<ent_seq>1268060</ent_seq>
+<k_ele>
+<keb>五</keb>
+<ke_pri>ichi1</ke_pri>
+<ke_pri>news1</ke_pri>
+<ke_pri>nf01</ke_pri>
+</k_ele>
+<k_ele>
+<keb>５</keb>
+</k_ele>
+<k_ele>
+<keb>伍</keb>
+</k_ele>
+<r_ele>
+<reb>ご</reb>
+<re_pri>ichi1</re_pri>
+<re_pri>news1</re_pri>
+<re_pri>nf01</re_pri>
+</r_ele>
+<r_ele>
+<reb>いつ</reb>
+</r_ele>
+<r_ele>
+<reb>い</reb>
+</r_ele>
+<sense>
+<pos>&num;</pos>
+<s_inf>伍 is used in legal documents</s_inf>
+<gloss>five</gloss>
+<gloss>5</gloss>
+</sense>
+</entry>
+<entry>
+<ent_seq>1874980</ent_seq>
+<k_ele>
+<keb>虹霓</keb>
+</k_ele>
+<k_ele>
+<keb>虹蜺</keb>
+</k_ele>
+<r_ele>
+<reb>こうげい</reb>
+</r_ele>
+<sense>
+<pos>&n;</pos>
+<misc>&arch;</misc>
+<gloss>rainbow</gloss>
+</sense>
+</entry>
+<entry>
+<ent_seq>2059970</ent_seq>
+<r_ele>
+<reb>レインボー</reb>
+</r_ele>
+<r_ele>
+<reb>レインボウ</reb>
+<re_inf>&sk;</re_inf>
+</r_ele>
+<r_ele>
+<reb>レーンボー</reb>
+<re_inf>&sk;</re_inf>
+</r_ele>
+<r_ele>
+<reb>レインボ</reb>
+<re_inf>&sk;</re_inf>
+</r_ele>
+<r_ele>
+<reb>レインボゥ</reb>
+<re_inf>&sk;</re_inf>
+</r_ele>
+<sense>
+<pos>&n;</pos>
+<xref>虹</xref>
+<gloss>rainbow</gloss>
+</sense>
+</entry>
 </JMdict>
 ''';
 
@@ -2473,6 +2620,10 @@ const shortEnamdict = '''さくら /(f) Sakura/
 スヾキ /(s) Suzuki/
 寿ゞ [すず] /(f) Suzu/
 ゝ泉 [ちゅせん] /(g) Chusen/
+伊勢真一 [いせしんいち] /(h) Ise Shin'ichi/
+小泉純一郎 [こいずみじゅんいちろう] /(h) Junichiro Koizumi/
+あやしいわーるど /(wk) Strange World/
+日本コカコーラ [にほんコカコーラ] /(c) Coca-Cola Japan/
 ''';
 
 const shortGrammarInput = '''[

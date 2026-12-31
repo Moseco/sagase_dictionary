@@ -2863,9 +2863,14 @@ class DictionaryBuilder {
       // Combine the romaji of all senses
       String romaji = senses.join('; ');
 
-      // If romaji contains multiple words or was changed by removing diacritics add them to romaji words
-      final words =
-          romaji.toLowerCase().removeDiacritics().splitWords().toSet().toList();
+      // If romaji contains multiple words or was changed by removing diacritics or apostrophes add them to romaji words
+      final words = romaji
+          .toLowerCase()
+          .removeDiacritics()
+          .removeRomajiApostrophes()
+          .splitWords()
+          .toSet()
+          .toList();
       if (words.isNotEmpty && words[0] != romaji.toLowerCase()) {
         for (final word in words) {
           properNounRomajiWords.add(ProperNounRomajiWordsCompanion(
@@ -2897,12 +2902,14 @@ class DictionaryBuilder {
   }
 
   // Romaji of the given kana with iteration marks expanded
-  static String _toRomaji(String kana) =>
-      _kanaKit.toRomaji(kana.expandIterationMarks()).toLowerCase();
+  static String _toRomaji(String kana) => _kanaKit
+      .toRomaji(kana.expandIterationMarks())
+      .toLowerCase()
+      .normalizeRomaji();
 
   // Simplified romaji of the given kana to be used for searching
-  // Only letters are kept so marks that kana kit adds, such as the apostrophe
-  // in nihon'eigo and the slash from ・, do not have to be typed
+  // Only letters are kept so marks that kana kit adds, such as the slash from ・,
+  // do not have to be typed
   // Returns null if it does not differ from the given romaji
   static String? _toSimplifiedSearchRomaji(
     String kana,

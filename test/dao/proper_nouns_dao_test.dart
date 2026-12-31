@@ -4,6 +4,7 @@ import 'package:drift/drift.dart' as drift;
 import 'package:path/path.dart' as path;
 import 'package:sagase_dictionary/src/database.dart';
 import 'package:sagase_dictionary/src/dictionary_builder.dart';
+import 'package:sagase_dictionary/src/utils/enums.dart';
 import 'package:test/test.dart';
 
 import '../common.dart';
@@ -206,6 +207,48 @@ void main() {
           expect(results.length, 1);
           expect(results[0].writing, '東京');
         });
+
+        test('With and without an apostrophe after ん', () async {
+          for (final text in ['nihoneigokenteikyou', "nihon'eigokenteikyou"]) {
+            await expectSearch(text, ['にほんえいごけんていきょうかい']);
+          }
+        });
+
+        test('Other spellings', () async {
+          for (final (reading, readingRomaji, romaji) in [
+            ('しんばし', 'shinbashi', 'Shinbashi'),
+            ('コロンビア', 'koronbia', 'Columbia'),
+          ]) {
+            await database.into(database.properNouns).insert(
+                  ProperNounsCompanion.insert(
+                    reading: reading,
+                    readingRomaji: readingRomaji,
+                    romaji: romaji,
+                    types: [ProperNounType.placeName],
+                  ),
+                );
+          }
+          for (final text in ['shinbashi', 'shimbashi', 'shimb']) {
+            await expectSearch(text, ['しんばし']);
+          }
+          for (final text in ['korombia', 'columbia', 'columb']) {
+            await expectSearch(text, ['コロンビア']);
+          }
+        });
+      });
+
+      test('With and without a hyphen for a long vowel', () async {
+        for (final text in [
+          'ayashiiwaarudo',
+          'ayashiiwa-rudo',
+          'ayashiiwarudo',
+          'ayashiiwa-',
+        ]) {
+          await expectSearch(text, ['あやしいわーるど']);
+        }
+        for (final text in ['nihonkokako-ra', 'coca-cola', 'japan coca-']) {
+          await expectSearch(text, ['にほんコカコーラ']);
+        }
       });
 
       group('Romaji complete', () {
@@ -222,6 +265,15 @@ void main() {
         test('Word inside parentheses', () async {
           await expectSearch('jaxa', ['うちゅうきかん']);
         });
+      });
+
+      test('Romaji word with and without an apostrophe after ん', () async {
+        for (final text in ['shinichi', "shin'ichi", 'shini']) {
+          await expectSearch(text, ['いせしんいち']);
+        }
+        for (final text in ['junichiro', "jun'ichiro"]) {
+          await expectSearch(text, ['こいずみじゅんいちろう']);
+        }
       });
 
       group('Romaji partial', () {
@@ -248,6 +300,26 @@ void main() {
 
         test('Words in reverse order', () async {
           await expectSearch('Sakura Tanaka', ['たなかさくら']);
+        });
+
+        test('Full-width text and spaces', () async {
+          await expectSearch('Tanaka　Sakura', ['たなかさくら']);
+          await expectSearch('Ｔａｎａｋａ　Ｓａｋｕｒａ', ['たなかさくら']);
+        });
+
+        test('With and without an apostrophe after ん', () async {
+          for (final text in [
+            'ise shinichi',
+            "Ise Shin'ichi",
+            'shinichi ise',
+            'ise shini',
+            "ise shin'",
+          ]) {
+            await expectSearch(text, ['いせしんいち']);
+          }
+          for (final text in ['koizumi junichiro', "Koizumi Jun'ichiro"]) {
+            await expectSearch(text, ['こいずみじゅんいちろう']);
+          }
         });
 
         test('Search text without macron', () async {

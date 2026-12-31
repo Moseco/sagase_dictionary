@@ -65,7 +65,32 @@ extension JapaneseTextHelpers on String {
   }
 
   String removeDiacritics() {
-    return diacritic.removeDiacritics(this);
+    // Most text only has ASCII, and checking for that is much faster than going through the replacements
+    for (int i = 0; i < length; i++) {
+      if (codeUnitAt(i) > 0x7f) return diacritic.removeDiacritics(this);
+    }
+    return this;
+  }
+
+  // Removes the apostrophe after ん in romaji, such as in "kin'youbi"
+  // Romaji in the dictionary does not have it as it is rarely typed
+  String removeRomajiApostrophes() => replaceAll("n'", 'n');
+
+  static final _romajiLongVowelRegExp = RegExp(r'([aiueo])(-+)');
+  static final _romajiMForNRegExp = RegExp(r'm(?=[bp])');
+
+  // Converts romaji of a reading to how it is written in the dictionary
+  // ー after hiragana becomes a hyphen in romaji, while after katakana it repeats the vowel
+  // っち and ん can also be typed as in "kocchi" and "kampai", which are "kotchi" and "kanpai" in the dictionary
+  // Not for English text as it can have hyphens
+  String normalizeRomaji() {
+    return removeRomajiApostrophes()
+        .replaceAll('cch', 'tch')
+        .replaceAll(_romajiMForNRegExp, 'n')
+        .replaceAllMapped(
+          _romajiLongVowelRegExp,
+          (match) => match[1]! * (match[2]!.length + 1),
+        );
   }
 
   static final iterationMarkRegExp = RegExp(r'[ゝゞヽヾ]');
