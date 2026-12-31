@@ -2046,38 +2046,6 @@ class DictionaryBuilder {
         }
       }
 
-      // Search vocab for kanji and add top 10 as compounds
-      final vocabList = await db.vocabsDao.getUsingKanji(kanji.kanji.value);
-
-      if (vocabList.isNotEmpty) {
-        List<int> onlyKanji = [];
-        List<int> inPrimaryWriting = [];
-        List<int> other = [];
-        List<int> searchOnly = [];
-
-        for (var vocab in vocabList) {
-          // Sort by where in compound kanji appears
-          // Search-only writings are not shown so vocab with the kanji only in
-          // those go last and are only used if there are not enough other vocab
-          final regularWritings = vocab.regularWritings;
-          if (!regularWritings
-              .any((e) => e.writing.contains(kanji.kanji.value))) {
-            searchOnly.add(vocab.id);
-          } else if (regularWritings[0].writing == kanji.kanji.value) {
-            onlyKanji.add(vocab.id);
-          } else if (regularWritings[0].writing.contains(kanji.kanji.value)) {
-            inPrimaryWriting.add(vocab.id);
-          } else {
-            other.add(vocab.id);
-          }
-        }
-
-        final compounds = onlyKanji + inPrimaryWriting + other + searchOnly;
-        kanji = kanji.copyWith(
-          compounds: Value(compounds.sublist(0, min(10, compounds.length))),
-        );
-      }
-
       // Finally, add kanji to list
       kanjiList.add(kanji);
     }

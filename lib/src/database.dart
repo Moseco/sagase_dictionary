@@ -87,7 +87,7 @@ class AppDatabase extends _$AppDatabase {
       : super(queryExecutor ?? NativeDatabase.memory());
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration {
@@ -187,6 +187,9 @@ class AppDatabase extends _$AppDatabase {
 
           await m.drop(schema.iXProperNounsRomaji);
           await m.createIndex(schema.iXProperNounsRomaji);
+        },
+        from5To6: (m, schema) async {
+          await m.alterTable(TableMigration(schema.kanjis));
         },
       ),
     );

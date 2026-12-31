@@ -423,6 +423,106 @@ void main() {
         expect(vocabList.map((e) => e.id), [1, 3, 2, 4]);
       });
 
+      group('Order', () {
+        // Vocab go from most to least frequent, so ordering by frequency alone would keep the ids in order
+        setUp(() async {
+          const searchOnly = [WritingInfo.searchOnlyForm];
+          const vocabs = <(int, List<(String, List<WritingInfo>?)>)>[
+            // Only writing is a search-only form
+            (1, [('ぐら付く', searchOnly)]),
+            // Kanji is only in a search-only writing
+            (
+              2,
+              [
+                ('気づく', null),
+                ('気付く', [WritingInfo.ateji, WritingInfo.searchOnlyForm]),
+              ]
+            ),
+            // Kanji is in a writing that is not the first one
+            (
+              3,
+              [
+                ('着ける', null),
+                ('付ける', [WritingInfo.rareKanjiForm]),
+              ]
+            ),
+            // Kanji is in the first writing
+            (4, [('付く', null)]),
+            // First writing is the kanji
+            (5, [('付', null)]),
+            // First writing is the kanji after skipping a search-only writing
+            (6, [('附', searchOnly), ('付', null)]),
+          ];
+          for (final (id, writings) in vocabs) {
+            await database.into(database.vocabs).insert(
+                  VocabsCompanion.insert(
+                    id: Value(id),
+                    // Rare vocab that are only the kanji are not put first
+                    common: Value(id == 5 || id == 6),
+                    frequencyScore: Value(1000000 - id),
+                  ),
+                );
+            for (final (writing, info) in writings) {
+              await database.into(database.vocabWritings).insert(
+                    VocabWritingsCompanion.insert(
+                      vocabId: id,
+                      writing: writing,
+                      info: Value(info),
+                    ),
+                  );
+            }
+          }
+        });
+
+        test('Sorted by where the kanji is used, then by frequency', () async {
+          final vocabList = await database.vocabsDao.getUsingKanji('付');
+          expect(vocabList.map((e) => e.id), [5, 6, 4, 3, 1, 2]);
+        });
+
+        test('Rare vocab that are only the kanji are not put first', () async {
+          // Ranks after counting the ones that are not common as three times lower are 15000, 1500, 2000,
+          // 9000 and 1000
+          const vocabs = [
+            (id: 11, writing: '竹', common: false, frequencyScore: 995001),
+            (id: 12, writing: '竹', common: false, frequencyScore: 999501),
+            (id: 13, writing: '竹', common: true, frequencyScore: 998001),
+            (id: 14, writing: '竹林', common: true, frequencyScore: 991001),
+            (id: 15, writing: '竹刀', common: true, frequencyScore: 999001),
+          ];
+          await database.into(database.vocabs).insert(VocabsCompanion.insert(
+              id: Value(10), frequencyScore: Value(1000000)));
+          for (final vocab in vocabs) {
+            await database.into(database.vocabs).insert(VocabsCompanion.insert(
+                  id: Value(vocab.id),
+                  common: Value(vocab.common),
+                  frequencyScore: Value(vocab.frequencyScore),
+                ));
+            await database.into(database.vocabWritings).insert(
+                  VocabWritingsCompanion.insert(
+                    vocabId: vocab.id,
+                    writing: vocab.writing,
+                  ),
+                );
+          }
+
+          final vocabList = await database.vocabsDao.getUsingKanji('竹');
+          expect(vocabList.map((e) => e.id), [12, 13, 15, 14, 11]);
+        });
+
+        test('Limit keeps the first vocab', () async {
+          final vocabList =
+              await database.vocabsDao.getUsingKanji('付', limit: 3);
+          expect(vocabList.map((e) => e.id), [5, 6, 4]);
+          expect(vocabList[1].writings!.map((e) => e.writing), ['附', '付']);
+        });
+
+        test('Limit above the number of vocab', () async {
+          final vocabList =
+              await database.vocabsDao.getUsingKanji('付', limit: 7);
+          expect(vocabList.map((e) => e.id), [5, 6, 4, 3, 1, 2]);
+        });
+      });
+
       test('Includes writings, readings and definitions', () async {
         final vocabList = await database.vocabsDao.getUsingKanji('行');
         expect(vocabList[0].id, 1310500);

@@ -22,8 +22,6 @@ class Kanjis extends Table {
 
   TextColumn get strokes =>
       text().map(const StringListConverter()).nullable()();
-
-  TextColumn get compounds => text().map(const IntListConverter()).nullable()();
 }
 
 class Kanji extends DictionaryItem {
@@ -36,7 +34,6 @@ class Kanji extends DictionaryItem {
   final int? frequency;
   final JlptLevel? jlpt;
   final List<String>? strokes;
-  final List<int>? compounds;
 
   List<KanjiReading>? onReadings;
   List<KanjiReading>? kunReadings;
@@ -55,7 +52,6 @@ class Kanji extends DictionaryItem {
     required this.frequency,
     required this.jlpt,
     required this.strokes,
-    required this.compounds,
   });
 
   @override

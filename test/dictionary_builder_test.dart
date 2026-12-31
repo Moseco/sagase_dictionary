@@ -975,7 +975,6 @@ void main() {
           expect(kanji.frequency, 1509);
           expect(kanji.jlpt, JlptLevel.n1);
           expect(kanji.strokes!.length, 7);
-          expect(kanji.compounds, null);
         });
 
         test('On readings', () {
@@ -1030,7 +1029,6 @@ void main() {
           expect(kanji.frequency, 530);
           expect(kanji.jlpt, JlptLevel.n3);
           expect(kanji.strokes, null);
-          expect(kanji.compounds, null);
         });
 
         test('On readings', () {
@@ -1108,7 +1106,6 @@ void main() {
           expect(kanji.frequency, null);
           expect(kanji.jlpt, null);
           expect(kanji.strokes, null);
-          expect(kanji.compounds, null);
         });
 
         test('On readings', () {
@@ -1152,14 +1149,6 @@ void main() {
           expect(kanji.frequency, 20);
           expect(kanji.jlpt, JlptLevel.n5);
           expect(kanji.strokes, null);
-        });
-
-        test(
-            'Compounds put vocab with the kanji only in a search-only writing last',
-            () {
-          // 1631370 is 行ける (search-only) with a higher frequency than the others
-          // 2752010 is いける口 with 行ける口 as a search-only writing
-          expect(kanji.compounds, [1310500, 1578850, 1631370, 2752010]);
         });
 
         test('On readings', () {

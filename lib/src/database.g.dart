@@ -2103,11 +2103,6 @@ class $KanjisTable extends Kanjis with TableInfo<$KanjisTable, Kanji> {
               type: DriftSqlType.string, requiredDuringInsert: false)
           .withConverter<List<String>?>($KanjisTable.$converterstrokesn);
   @override
-  late final GeneratedColumnWithTypeConverter<List<int>?, String> compounds =
-      GeneratedColumn<String>('compounds', aliasedName, true,
-              type: DriftSqlType.string, requiredDuringInsert: false)
-          .withConverter<List<int>?>($KanjisTable.$convertercompoundsn);
-  @override
   List<GeneratedColumn> get $columns => [
         id,
         kanji,
@@ -2118,8 +2113,7 @@ class $KanjisTable extends Kanjis with TableInfo<$KanjisTable, Kanji> {
         frequency,
         jlpt,
         meaning,
-        strokes,
-        compounds
+        strokes
       ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2193,9 +2187,6 @@ class $KanjisTable extends Kanjis with TableInfo<$KanjisTable, Kanji> {
       strokes: $KanjisTable.$converterstrokesn.fromSql(attachedDatabase
           .typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}strokes'])),
-      compounds: $KanjisTable.$convertercompoundsn.fromSql(attachedDatabase
-          .typeMapping
-          .read(DriftSqlType.string, data['${effectivePrefix}compounds'])),
     );
   }
 
@@ -2220,10 +2211,6 @@ class $KanjisTable extends Kanjis with TableInfo<$KanjisTable, Kanji> {
       const StringListConverter();
   static TypeConverter<List<String>?, String?> $converterstrokesn =
       NullAwareTypeConverter.wrap($converterstrokes);
-  static TypeConverter<List<int>, String> $convertercompounds =
-      const IntListConverter();
-  static TypeConverter<List<int>?, String?> $convertercompoundsn =
-      NullAwareTypeConverter.wrap($convertercompounds);
 }
 
 class KanjisCompanion extends UpdateCompanion<Kanji> {
@@ -2237,7 +2224,6 @@ class KanjisCompanion extends UpdateCompanion<Kanji> {
   final Value<JlptLevel?> jlpt;
   final Value<String?> meaning;
   final Value<List<String>?> strokes;
-  final Value<List<int>?> compounds;
   const KanjisCompanion({
     this.id = const Value.absent(),
     this.kanji = const Value.absent(),
@@ -2249,7 +2235,6 @@ class KanjisCompanion extends UpdateCompanion<Kanji> {
     this.jlpt = const Value.absent(),
     this.meaning = const Value.absent(),
     this.strokes = const Value.absent(),
-    this.compounds = const Value.absent(),
   });
   KanjisCompanion.insert({
     this.id = const Value.absent(),
@@ -2262,7 +2247,6 @@ class KanjisCompanion extends UpdateCompanion<Kanji> {
     this.jlpt = const Value.absent(),
     this.meaning = const Value.absent(),
     this.strokes = const Value.absent(),
-    this.compounds = const Value.absent(),
   })  : kanji = Value(kanji),
         radical = Value(radical),
         strokeCount = Value(strokeCount);
@@ -2277,7 +2261,6 @@ class KanjisCompanion extends UpdateCompanion<Kanji> {
     Expression<int>? jlpt,
     Expression<String>? meaning,
     Expression<String>? strokes,
-    Expression<String>? compounds,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -2290,7 +2273,6 @@ class KanjisCompanion extends UpdateCompanion<Kanji> {
       if (jlpt != null) 'jlpt': jlpt,
       if (meaning != null) 'meaning': meaning,
       if (strokes != null) 'strokes': strokes,
-      if (compounds != null) 'compounds': compounds,
     });
   }
 
@@ -2304,8 +2286,7 @@ class KanjisCompanion extends UpdateCompanion<Kanji> {
       Value<int?>? frequency,
       Value<JlptLevel?>? jlpt,
       Value<String?>? meaning,
-      Value<List<String>?>? strokes,
-      Value<List<int>?>? compounds}) {
+      Value<List<String>?>? strokes}) {
     return KanjisCompanion(
       id: id ?? this.id,
       kanji: kanji ?? this.kanji,
@@ -2317,7 +2298,6 @@ class KanjisCompanion extends UpdateCompanion<Kanji> {
       jlpt: jlpt ?? this.jlpt,
       meaning: meaning ?? this.meaning,
       strokes: strokes ?? this.strokes,
-      compounds: compounds ?? this.compounds,
     );
   }
 
@@ -2358,10 +2338,6 @@ class KanjisCompanion extends UpdateCompanion<Kanji> {
       map['strokes'] = Variable<String>(
           $KanjisTable.$converterstrokesn.toSql(strokes.value));
     }
-    if (compounds.present) {
-      map['compounds'] = Variable<String>(
-          $KanjisTable.$convertercompoundsn.toSql(compounds.value));
-    }
     return map;
   }
 
@@ -2377,8 +2353,7 @@ class KanjisCompanion extends UpdateCompanion<Kanji> {
           ..write('frequency: $frequency, ')
           ..write('jlpt: $jlpt, ')
           ..write('meaning: $meaning, ')
-          ..write('strokes: $strokes, ')
-          ..write('compounds: $compounds')
+          ..write('strokes: $strokes')
           ..write(')'))
         .toString();
   }
@@ -8169,7 +8144,6 @@ typedef $$KanjisTableCreateCompanionBuilder = KanjisCompanion Function({
   Value<JlptLevel?> jlpt,
   Value<String?> meaning,
   Value<List<String>?> strokes,
-  Value<List<int>?> compounds,
 });
 typedef $$KanjisTableUpdateCompanionBuilder = KanjisCompanion Function({
   Value<int> id,
@@ -8182,7 +8156,6 @@ typedef $$KanjisTableUpdateCompanionBuilder = KanjisCompanion Function({
   Value<JlptLevel?> jlpt,
   Value<String?> meaning,
   Value<List<String>?> strokes,
-  Value<List<int>?> compounds,
 });
 
 class $$KanjisTableFilterComposer
@@ -8231,11 +8204,6 @@ class $$KanjisTableFilterComposer
       get strokes => $composableBuilder(
           column: $table.strokes,
           builder: (column) => ColumnWithTypeConverterFilters(column));
-
-  ColumnWithTypeConverterFilters<List<int>?, List<int>, String> get compounds =>
-      $composableBuilder(
-          column: $table.compounds,
-          builder: (column) => ColumnWithTypeConverterFilters(column));
 }
 
 class $$KanjisTableOrderingComposer
@@ -8276,9 +8244,6 @@ class $$KanjisTableOrderingComposer
 
   ColumnOrderings<String> get strokes => $composableBuilder(
       column: $table.strokes, builder: (column) => ColumnOrderings(column));
-
-  ColumnOrderings<String> get compounds => $composableBuilder(
-      column: $table.compounds, builder: (column) => ColumnOrderings(column));
 }
 
 class $$KanjisTableAnnotationComposer
@@ -8320,9 +8285,6 @@ class $$KanjisTableAnnotationComposer
 
   GeneratedColumnWithTypeConverter<List<String>?, String> get strokes =>
       $composableBuilder(column: $table.strokes, builder: (column) => column);
-
-  GeneratedColumnWithTypeConverter<List<int>?, String> get compounds =>
-      $composableBuilder(column: $table.compounds, builder: (column) => column);
 }
 
 class $$KanjisTableTableManager extends RootTableManager<
@@ -8358,7 +8320,6 @@ class $$KanjisTableTableManager extends RootTableManager<
             Value<JlptLevel?> jlpt = const Value.absent(),
             Value<String?> meaning = const Value.absent(),
             Value<List<String>?> strokes = const Value.absent(),
-            Value<List<int>?> compounds = const Value.absent(),
           }) =>
               KanjisCompanion(
             id: id,
@@ -8371,7 +8332,6 @@ class $$KanjisTableTableManager extends RootTableManager<
             jlpt: jlpt,
             meaning: meaning,
             strokes: strokes,
-            compounds: compounds,
           ),
           createCompanionCallback: ({
             Value<int> id = const Value.absent(),
@@ -8384,7 +8344,6 @@ class $$KanjisTableTableManager extends RootTableManager<
             Value<JlptLevel?> jlpt = const Value.absent(),
             Value<String?> meaning = const Value.absent(),
             Value<List<String>?> strokes = const Value.absent(),
-            Value<List<int>?> compounds = const Value.absent(),
           }) =>
               KanjisCompanion.insert(
             id: id,
@@ -8397,7 +8356,6 @@ class $$KanjisTableTableManager extends RootTableManager<
             jlpt: jlpt,
             meaning: meaning,
             strokes: strokes,
-            compounds: compounds,
           ),
           withReferenceMapper: (p0) => p0
               .map((e) => (e.readTable(table), BaseReferences(db, table, e)))

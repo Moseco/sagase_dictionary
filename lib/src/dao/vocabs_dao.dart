@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart';
+import 'package:drift/extensions/json1.dart';
 import 'package:kana_kit/kana_kit.dart';
 import 'package:sagase_dictionary/src/database.dart';
 import 'package:sagase_dictionary/src/datamodels/vocab/vocab_notes.dart';
@@ -369,34 +370,115 @@ class VocabsDao extends DatabaseAccessor<AppDatabase> with _$VocabsDaoMixin {
     return _getAllFromBase(baseList);
   }
 
-  Future<List<Vocab>> getUsingKanji(String kanji) async {
+  Future<List<Vocab>> getUsingKanji(String kanji, {int? limit}) async {
     final maxFrequencyScore = await _getMaxFrequencyScore();
+
+    final matchingWritings = db.selectOnly(db.vocabWritings)
+      ..addColumns([db.vocabWritings.vocabId])
+      ..where(db.vocabWritings.writing.contains(kanji));
+
+    final query = db.select(db.vocabs)
+      ..where((vocab) => vocab.id.isInQuery(matchingWritings))
+      ..orderBy([
+        (vocab) =>
+            OrderingTerm.asc(_kanjiUseRank(vocab, kanji, maxFrequencyScore)),
+        (vocab) =>
+            OrderingTerm.asc(_weightedFrequencyRank(vocab, maxFrequencyScore)),
+        (vocab) => OrderingTerm.asc(vocab.id),
+      ]);
+    if (limit != null) query.limit(limit);
+
+    return _getAllFromBase(await query.get());
+  }
+
+  Expression<int> _weightedFrequencyRank(
+    $VocabsTable vocab,
+    int maxFrequencyScore,
+  ) {
     final frequencyRank =
-        Constant(maxFrequencyScore + 1) - db.vocabs.frequencyScore;
-    final rankFactor = db.vocabs.common.caseMatch<int>(
-      when: {const Constant(true): const Constant(1)},
-      orElse: const Constant(_uncommonRankFactor),
+        Constant(maxFrequencyScore + 1) - vocab.frequencyScore;
+    return frequencyRank *
+        vocab.common.caseMatch<int>(
+          when: {const Constant(true): const Constant(1)},
+          orElse: const Constant(_uncommonRankFactor),
+        );
+  }
+
+  // Ranks vocab whose first writing is the kanji before those whose first writing contains it, then those
+  // where only another writing does
+  // Kanji such as 私 are the first writing of many rare vocab that would fill the start of the list, so only
+  // common ones and the most frequent one go before those containing it
+  // Search-only writings are not shown so vocab with the kanji only in those go last
+  Expression<int> _kanjiUseRank(
+    $VocabsTable vocab,
+    String kanji,
+    int maxFrequencyScore,
+  ) {
+    final firstWriting = _firstRegularWriting(vocab);
+
+    final kanjiVocab = db.alias(db.vocabs, 'kanji_vocab');
+    final kanjiWritings = db.selectOnly(db.vocabWritings)
+      ..addColumns([db.vocabWritings.vocabId])
+      ..where(db.vocabWritings.writing.equals(kanji));
+    final mostFrequentId = subqueryExpression<int>(
+      db.selectOnly(kanjiVocab)
+        ..addColumns([kanjiVocab.id])
+        ..where(kanjiVocab.id.isInQuery(kanjiWritings) &
+            _firstRegularWriting(kanjiVocab).equals(kanji))
+        ..orderBy([
+          OrderingTerm.asc(
+              _weightedFrequencyRank(kanjiVocab, maxFrequencyScore)),
+          OrderingTerm.asc(kanjiVocab.id),
+        ])
+        ..limit(1),
     );
 
-    final searchWriting = Subquery(
-      db.select(db.vocabWritings)
-        ..where((writing) => writing.writing.contains(kanji)),
-      'search_writing',
+    final writing = db.alias(db.vocabWritings, 'regular_writing');
+
+    return CaseWhenExpression<int>(
+      cases: [
+        CaseWhen(
+          firstWriting.equals(kanji) &
+              (vocab.common | vocab.id.equalsExp(mostFrequentId)),
+          then: const Constant(0),
+        ),
+        CaseWhen(firstWriting.contains(kanji), then: const Constant(1)),
+        CaseWhen(
+          existsQuery(
+            _selectRegularWritings(writing, vocab)
+              ..where(writing.writing.contains(kanji)),
+          ),
+          then: const Constant(2),
+        ),
+      ],
+      orElse: const Constant(3),
     );
+  }
 
-    final query = db.select(db.vocabs).join([
-      innerJoin(
-        searchWriting,
-        searchWriting.ref(db.vocabWritings.vocabId).equalsExp(db.vocabs.id),
-        useColumns: false,
-      ),
-    ])
-      ..orderBy([OrderingTerm.asc(frequencyRank * rankFactor)])
-      ..groupBy([db.vocabs.id]);
+  // Writings are inserted in order so the first one has the lowest id
+  Expression<String> _firstRegularWriting($VocabsTable vocab) {
+    final writing = db.alias(db.vocabWritings, 'regular_writing');
+    return subqueryExpression<String>(
+      _selectRegularWritings(writing, vocab)
+        ..orderBy([OrderingTerm.asc(writing.id)])
+        ..limit(1),
+    );
+  }
 
-    final baseList = await query.map((row) => row.readTable(db.vocabs)).get();
+  JoinedSelectStatement _selectRegularWritings(
+    $VocabWritingsTable writing,
+    $VocabsTable vocab,
+  ) {
+    final info = writing.info.jsonEach(db);
+    final isSearchOnlyForm = db.selectOnly(info)
+      ..addColumns([info.value])
+      ..where(
+          info.value.dartCast<int>().equals(WritingInfo.searchOnlyForm.index));
 
-    return _getAllFromBase(baseList);
+    return db.selectOnly(writing)
+      ..addColumns([writing.writing])
+      ..where(writing.vocabId.equalsExp(vocab.id) &
+          notExistsQuery(isSearchOnlyForm));
   }
 
   Future<List<Vocab>> search(String text) async {
