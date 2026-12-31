@@ -78,13 +78,7 @@ class ProperNounsDao extends DatabaseAccessor<AppDatabase>
   }
 
   Future<List<ProperNoun>> search(String text) async {
-    final cleanedText = text
-        .replaceAll('_', '')
-        .replaceAll('%', '')
-        .replaceAll('\u3000', ' ') // Space typed by Japanese keyboards
-        .toLowerCase()
-        .removeDiacritics()
-        .trim();
+    final cleanedText = text.cleanSearchText();
     if (cleanedText.isEmpty) return [];
 
     if (_kanaKit.isRomaji(cleanedText)) {

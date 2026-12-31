@@ -255,13 +255,7 @@ class KanjisDao extends DatabaseAccessor<AppDatabase> with _$KanjisDaoMixin {
   }
 
   Future<List<Kanji>> search(String text) async {
-    final cleanedText = text
-        .replaceAll('_', '')
-        .replaceAll('%', '')
-        .replaceAll('\u3000', ' ') // Space typed by Japanese keyboards
-        .toLowerCase()
-        .removeDiacritics()
-        .trim();
+    final cleanedText = text.cleanSearchText();
     if (cleanedText.isEmpty) return [];
 
     // If given a single kanji character return only that

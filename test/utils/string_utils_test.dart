@@ -150,6 +150,14 @@ void main() {
       expect('食べる'.removeDiacritics(), '食べる');
     });
 
+    test('cleanSearchText', () {
+      expect(' Café '.cleanSearchText(), 'cafe');
+      expect('dead\u3000language\u3000'.cleanSearchText(), 'dead language');
+      expect('100%_a'.cleanSearchText(), '100a');
+      expect('_%'.cleanSearchText(), '');
+      expect('食*る'.cleanSearchText(), '食*る');
+    });
+
     test('removeRomajiApostrophes', () {
       expect("kin'youbi".removeRomajiApostrophes(), 'kinyoubi');
       expect("n'".removeRomajiApostrophes(), 'n');

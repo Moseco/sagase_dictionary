@@ -32,3 +32,6 @@ example/input_files/kradfile
 # Temporary and output files
 example/temp_files/
 example/output_files/
+
+# Saved output of tool/eval_definition_search.dart
+tool/eval/*.txt

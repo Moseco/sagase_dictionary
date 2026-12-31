@@ -400,13 +400,7 @@ class VocabsDao extends DatabaseAccessor<AppDatabase> with _$VocabsDaoMixin {
   }
 
   Future<List<Vocab>> search(String text) async {
-    String cleanedText = text
-        .replaceAll('_', '')
-        .replaceAll('%', '')
-        .replaceAll('\u3000', ' ') // Space typed by Japanese keyboards
-        .toLowerCase()
-        .removeDiacritics()
-        .trim();
+    String cleanedText = text.cleanSearchText();
 
     if (cleanedText.isEmpty) return [];
 

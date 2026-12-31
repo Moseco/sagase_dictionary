@@ -72,6 +72,16 @@ extension JapaneseTextHelpers on String {
     return this;
   }
 
+  // _ and % are removed as they are wildcards in LIKE expressions
+  String cleanSearchText() {
+    return replaceAll('_', '')
+        .replaceAll('%', '')
+        .replaceAll('\u3000', ' ') // Space typed by Japanese keyboards
+        .toLowerCase()
+        .removeDiacritics()
+        .trim();
+  }
+
   // Removes the apostrophe after ん in romaji, such as in "kin'youbi"
   // Romaji in the dictionary does not have it as it is rarely typed
   String removeRomajiApostrophes() => replaceAll("n'", 'n');
