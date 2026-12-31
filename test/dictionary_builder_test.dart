@@ -397,7 +397,7 @@ void main() {
           expect(vocab.readings[0].pitchAccents, null);
           expect(vocab.readings[1].reading, 'うーん');
           expect(vocab.readings[1].readingSearchForm, null);
-          expect(vocab.readings[1].readingRomaji, 'u-n');
+          expect(vocab.readings[1].readingRomaji, 'uun');
           expect(vocab.readings[1].readingRomajiSimplified, 'un');
           expect(vocab.readings[1].associatedWritings, null);
           expect(vocab.readings[1].info, null);
@@ -1354,7 +1354,7 @@ void main() {
         expect(properNouns[3].writingSearchForm, null);
         expect(properNouns[3].reading, 'ヴィナス');
         expect(properNouns[3].readingSearchForm, 'ゔぃなす');
-        expect(properNouns[3].readingRomaji, 'vyinasu');
+        expect(properNouns[3].readingRomaji, 'vinasu');
         expect(properNouns[3].readingRomajiSimplified, null);
         expect(properNouns[3].romaji, 'Venus');
         expect(properNouns[3].types, [ProperNounType.personName]);
@@ -1481,7 +1481,7 @@ void main() {
         expect(properNouns[9].writingSearchForm, null);
         expect(properNouns[9].reading, 'にほんえいごけんていきょうかい');
         expect(properNouns[9].readingSearchForm, null);
-        expect(properNouns[9].readingRomaji, "nihon'eigokenteikyoukai");
+        expect(properNouns[9].readingRomaji, 'nihoneigokenteikyoukai');
         expect(properNouns[9].readingRomajiSimplified, 'nihoneigokenteikyokai');
         expect(properNouns[9].romaji,
             'Eiken Foundation of Japan; (formerly) Society for Testing English Proficiency (STEP)');
@@ -1560,6 +1560,17 @@ void main() {
           expect(properNouns[16].reading, 'ちゅせん');
           expect(properNouns[16].readingSearchForm, null);
         });
+      });
+
+      test('Long vowel mark in hiragana and katakana', () async {
+        expect(properNouns[19].reading, 'あやしいわーるど');
+        expect(properNouns[19].readingRomaji, 'ayashiiwaarudo');
+        expect(properNouns[19].readingRomajiSimplified, 'ayashiiwarudo');
+        expect(properNouns[20].reading, 'にほんコカコーラ');
+        expect(properNouns[20].readingRomaji, 'nihonkokakoora');
+        expect(properNouns[20].readingRomajiSimplified, 'nihonkokakora');
+        // Hyphens in English are kept
+        expect(await romajiWords(properNouns[20]), ['coca-cola', 'japan']);
       });
     });
 

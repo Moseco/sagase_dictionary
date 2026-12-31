@@ -4,14 +4,37 @@ import 'package:sagase_dictionary/src/database.dart';
 import 'package:sagase_dictionary/src/datamodels/vocab/vocab_notes.dart';
 import 'package:sagase_dictionary/src/datamodels/vocabs.dart';
 import 'package:sagase_dictionary/src/utils/dao_utils.dart';
+import 'package:sagase_dictionary/src/utils/definition_search_ranking.dart';
+import 'package:sagase_dictionary/src/utils/english_word_forms.dart';
 import 'package:sagase_dictionary/src/utils/enums.dart';
+import 'package:sagase_dictionary/src/utils/romaji_long_vowels.dart';
 import 'package:sagase_dictionary/src/utils/string_utils.dart';
 
 part 'vocabs_dao.g.dart';
 
+typedef _ScoredVocab = ({Vocab vocab, double score});
+// The parts are the words of the search text that it consists of
+typedef _HyphenatedWord = ({String text, Set<String> parts, bool hasLastWord});
+
 @DriftAccessor(tables: [Vocabs, VocabWritings, VocabReadings, VocabDefinitions])
 class VocabsDao extends DatabaseAccessor<AppDatabase> with _$VocabsDaoMixin {
+  // Definitions are unlikely to match longer text, such as a pasted sentence
+  static const _maxHyphenSearchWords = 20;
+  // Popular vocab that match a base form or the start of a word can score higher than a definition that
+  // is exactly the search text, so the first of those is moved up to this position
+  static const _lowestExactMatchPosition = 5;
+  // Also for the best readings that are exactly the search text, as many definitions can score higher if the
+  // search text is also English, such as "take" for 竹. The second one is moved up to the next position.
+  static const _lowestReadingPosition = 4;
+  static const _maxMovedReadings = 2;
+  // Vocab using a kanji that are not common are sorted as if their frequency rank was this many times lower.
+  // Always having common vocab first would put frequent ones, such as 気になる, after hundreds of others.
+  static const _uncommonRankFactor = 3;
+
   final _kanaKit = const KanaKit().copyWithConfig(passRomaji: true);
+
+  // Cached as getting it requires reading all vocab
+  int? _maxFrequencyScore;
 
   VocabsDao(super.db);
 
@@ -347,6 +370,14 @@ class VocabsDao extends DatabaseAccessor<AppDatabase> with _$VocabsDaoMixin {
   }
 
   Future<List<Vocab>> getUsingKanji(String kanji) async {
+    final maxFrequencyScore = await _getMaxFrequencyScore();
+    final frequencyRank =
+        Constant(maxFrequencyScore + 1) - db.vocabs.frequencyScore;
+    final rankFactor = db.vocabs.common.caseMatch<int>(
+      when: {const Constant(true): const Constant(1)},
+      orElse: const Constant(_uncommonRankFactor),
+    );
+
     final searchWriting = Subquery(
       db.select(db.vocabWritings)
         ..where((writing) => writing.writing.contains(kanji)),
@@ -360,7 +391,7 @@ class VocabsDao extends DatabaseAccessor<AppDatabase> with _$VocabsDaoMixin {
         useColumns: false,
       ),
     ])
-      ..orderBy([OrderingTerm.desc(db.vocabs.frequencyScore)])
+      ..orderBy([OrderingTerm.asc(frequencyRank * rankFactor)])
       ..groupBy([db.vocabs.id]);
 
     final baseList = await query.map((row) => row.readTable(db.vocabs)).get();
@@ -369,12 +400,7 @@ class VocabsDao extends DatabaseAccessor<AppDatabase> with _$VocabsDaoMixin {
   }
 
   Future<List<Vocab>> search(String text) async {
-    String cleanedText = text
-        .replaceAll('_', '')
-        .replaceAll('%', '')
-        .toLowerCase()
-        .removeDiacritics()
-        .trim();
+    String cleanedText = text.cleanSearchText();
 
     if (cleanedText.isEmpty) return [];
 
@@ -383,22 +409,27 @@ class VocabsDao extends DatabaseAccessor<AppDatabase> with _$VocabsDaoMixin {
       final splits = cleanedText.splitWords();
       if (splits.isEmpty) splits.add(cleanedText);
 
+      final ranker = DefinitionSearchRanker(
+        cleanedText,
+        await _getMaxFrequencyScore(),
+      );
+
       if (splits.length > 1) {
         // Search by definition
-        return _searchByDefinition(cleanedText, splits);
+        return _sortByScore(await _searchByDefinition(splits, ranker), ranker);
       } else {
         // Search by romaji reading and definition
 
         // Search by definition
-        final definitionResults =
-            await _searchByDefinition(cleanedText, splits);
+        final definitionResults = await _searchByDefinition(splits, ranker);
 
         // Search by romaji reading
+        final romaji = cleanedText.normalizeRomaji();
         final searchReading = Subquery(
           db.select(db.vocabReadings)
             ..where((reading) => Expression.or([
-                  reading.readingRomaji.like('$cleanedText%'),
-                  reading.readingRomajiSimplified.like('$cleanedText%'),
+                  reading.readingRomaji.like('$romaji%'),
+                  reading.readingRomajiSimplified.like('$romaji%'),
                 ])),
           'search_reading',
         );
@@ -425,41 +456,49 @@ class VocabsDao extends DatabaseAccessor<AppDatabase> with _$VocabsDaoMixin {
           ..groupBy([db.vocabs.id])
           ..limit(1000);
 
-        // Get vocab and sort by if the reading is an exact match or not
-        // This solves some romaji simplification problems and
-        // makes possible sorting later more convenient
         final rows = await query.get();
-        List<Vocab> exactMatchVocab = [];
-        List<Vocab> otherVocab = [];
+        List<_ScoredVocab> readingResults = [];
+        List<Vocab> exactReadings = [];
         for (final row in rows) {
-          if (row.read(minReadingRomajiLength) == cleanedText.length) {
-            exactMatchVocab.add(row.readTable(db.vocabs));
+          final vocab = row.readTable(db.vocabs);
+          final double score;
+          if (row.read(minReadingRomajiLength) == romaji.length) {
+            // The rank is only below length * 3 if a main reading matched
+            final mainReading =
+                row.read(shortestMatchRank)! < romaji.length * 3;
+            score = ranker.scoreReadingMatch(vocab, mainReading: mainReading);
+            if (mainReading) exactReadings.add(vocab);
           } else {
-            otherVocab.add(row.readTable(db.vocabs));
+            // Starts with the search text or only matches when simplified
+            score = ranker.scorePartialReadingMatch(vocab);
+          }
+          readingResults.add((vocab: vocab, score: score));
+        }
+
+        await _getAllFromBase([
+          for (final match in readingResults) match.vocab,
+        ]);
+
+        final shortenedResults = await _searchByShortenedRomaji(romaji, ranker);
+
+        final Map<int, _ScoredVocab> bestMatches = {};
+        for (final match
+            in shortenedResults + readingResults + definitionResults) {
+          final current = bestMatches[match.vocab.id];
+          if (current == null || match.score > current.score) {
+            bestMatches[match.vocab.id] = match;
           }
         }
 
-        final readingResults =
-            await _getAllFromBase(exactMatchVocab + otherVocab);
-
-        // If one of the lists is empty, can simply return the non empty one
-        if (definitionResults.isEmpty) return readingResults;
-        if (readingResults.isEmpty) return definitionResults;
-
-        // Simple merging order
-        // - Exact match readings results
-        // - All definition results
-        // - Remaining reading results
-        List<Vocab> mergedResults = exactMatchVocab;
-        Set<int> idSet = {for (var vocab in mergedResults) vocab.id};
-        for (final vocab in definitionResults + otherVocab) {
-          if (!idSet.contains(vocab.id)) {
-            idSet.add(vocab.id);
-            mergedResults.add(vocab);
-          }
-        }
-
-        return mergedResults;
+        return _sortByScore(
+          bestMatches.values.toList(),
+          ranker,
+          // The query has common and frequent vocab first
+          movedReadings: exactReadings
+              .take(_maxMovedReadings)
+              .where(ranker.isPopular)
+              .toList(),
+        );
       }
     } else {
       // Japanese text
@@ -593,22 +632,153 @@ class VocabsDao extends DatabaseAccessor<AppDatabase> with _$VocabsDaoMixin {
         .min();
   }
 
-  Future<List<Vocab>> _searchByDefinition(
-    String cleanedText,
-    List<String> splits,
+  // Finds vocab with a reading that the text is when typed without long vowels, such as "koko" for こうこう
+  // Results are not sorted by score
+  Future<List<_ScoredVocab>> _searchByShortenedRomaji(
+    String text,
+    DefinitionSearchRanker ranker,
   ) async {
-    late final List<Vocab> vocabList;
-    if (splits.length == 1) {
-      // Create a subquery that finds words that start with the given word
+    final spellings = longVowelSpellings(text);
+    if (spellings.isEmpty) return [];
+
+    final query = db.select(db.vocabs).join([
+      innerJoin(
+        db.vocabReadings,
+        db.vocabReadings.vocabId.equalsExp(db.vocabs.id),
+        useColumns: false,
+      ),
+    ])
+      ..where(db.vocabReadings.readingRomaji.isIn(spellings))
+      ..groupBy([db.vocabs.id]);
+    final vocabList = await _getAllFromBase(
+      await query.map((row) => row.readTable(db.vocabs)).get(),
+    );
+
+    List<_ScoredVocab> matches = [];
+    for (final vocab in vocabList) {
+      final isGodanUVerb = [
+        ...?vocab.pos,
+        for (final definition in vocab.definitions) ...?definition.pos,
+      ].any((pos) =>
+          pos == PartOfSpeech.verbGodanU || pos == PartOfSpeech.verbGodanUS);
+      final readings = vocab.readings.where((reading) =>
+          spellings.contains(reading.readingRomaji) &&
+          hasLongVowels(
+            text,
+            reading: reading.reading,
+            readingRomaji: reading.readingRomaji,
+            isGodanUVerb: isGodanUVerb,
+          ));
+
+      final double score;
+      if (readings.isEmpty) {
+        // The missing vowels are rarely left out, such as the い of 小さい in "chisai"
+        score = ranker.scorePartialReadingMatch(vocab);
+      } else {
+        final mainReading = readings.any((reading) =>
+            reading.primaryPair || reading.id == vocab.readings.first.id);
+        score = ranker.scoreReadingMatch(
+          vocab,
+          mainReading: mainReading,
+          shortened: true,
+        );
+      }
+      matches.add((vocab: vocab, score: score));
+    }
+    return matches;
+  }
+
+  // Results are not sorted by score
+  Future<List<_ScoredVocab>> _searchByDefinition(
+    List<String> splits,
+    DefinitionSearchRanker ranker,
+  ) async {
+    // Definition words are only split on whitespace, so "part time" does not match the words of
+    // "part-time" and the other way around unless the hyphens are handled separately
+    var words = [
+      for (final split in splits)
+        ...split.split('-').where((word) => word.isNotEmpty),
+    ];
+    var hyphenatedWords = const <_HyphenatedWord>[];
+    if (words.length <= _maxHyphenSearchWords) {
+      hyphenatedWords = await _getHyphenatedWords(words);
+    } else {
+      words = splits;
+    }
+
+    final vocabMap = {
+      for (final vocab in [
+        if (splits.length == 1) ...await _getByDefinitionWord(splits.single),
+        if (words.length > 1)
+          ...await _getByDefinitionWords(words, hyphenatedWords),
+      ])
+        vocab.id: vocab,
+    };
+
+    // Finish getting vocab
+    final vocabList = await _getAllFromBase(vocabMap.values.toList());
+
+    return [
+      for (final vocab in vocabList)
+        if (ranker.scoreDefinitionMatch(vocab) case final score?)
+          (vocab: vocab, score: score),
+    ];
+  }
+
+  // Finds the hyphenated words used in definitions that consist of neighboring words
+  // Ones that include the last word can continue after it as the last word might be partial
+  Future<List<_HyphenatedWord>> _getHyphenatedWords(List<String> words) async {
+    final word = db.vocabDefinitionWords.word;
+
+    Future<List<String>> getExisting(Expression<bool> filter) {
+      return (db.selectOnly(db.vocabDefinitionWords, distinct: true)
+            ..addColumns([word])
+            ..where(filter))
+          .map((row) => row.read(word)!)
+          .get();
+    }
+
+    final last = words.length - 1;
+    final joinedWords = {
+      for (int start = 0; start < last; start++)
+        for (int end = start + 2; end <= last; end++)
+          words.sublist(start, end).join('-'): (start, end),
+    };
+
+    return [
+      if (joinedWords.isNotEmpty)
+        for (final text in await getExisting(word.isIn(joinedWords.keys)))
+          if (joinedWords[text] case (final start, final end))
+            (
+              text: text,
+              parts: words.sublist(start, end).toSet(),
+              hasLastWord: false,
+            ),
+      for (int start = 0; start < last; start++)
+        for (final text in await getExisting(
+          word.like('${words.sublist(start).join('-')}%'),
+        ))
+          (
+            text: text,
+            parts: words.sublist(start).toSet(),
+            hasLastWord: true,
+          ),
+    ];
+  }
+
+  // Finds vocab with a definition word that starts with the given word or is a base form of it
+  // The returned vocab only have their base data
+  Future<List<Vocab>> _getByDefinitionWord(String word) async {
+    Future<List<Vocab>> getVocab(
+      Expression<bool> Function($VocabDefinitionWordsTable) filter,
+    ) {
       final searchDefinition = Subquery(
-        db.select(db.vocabDefinitionWords)
-          ..where((word) => word.word.like('${splits.last}%')),
+        db.select(db.vocabDefinitionWords)..where(filter),
         'search_definition',
       );
-
       final minWordLength =
           searchDefinition.ref(db.vocabDefinitionWords.word).length.min();
-      vocabList = await (db.select(db.vocabs).join([
+      return (db.select(db.vocabs).join([
         innerJoin(
           searchDefinition,
           searchDefinition
@@ -627,123 +797,130 @@ class VocabsDao extends DatabaseAccessor<AppDatabase> with _$VocabsDaoMixin {
             ..limit(1000))
           .map((row) => row.readTable(db.vocabs))
           .get();
-    } else {
-      // Create a join that matches all but the last word and starts with for the last word
-      // Then use having to exclude results that don't contain all words
-      final uniqueWords = splits.toSet().toList();
-      // Last word in splits might match another word so make sure to separate words correctly
-      late final List<String> wordsExceptLast;
-      if (splits.where((e) => e == splits.last).length > 1) {
-        wordsExceptLast = uniqueWords;
-      } else {
-        wordsExceptLast = uniqueWords.sublist(0, uniqueWords.length - 1);
-      }
-      final startsWithLastWord = '${splits.last}%';
-      final minStartsWithLastWordLength = db.vocabDefinitionWords.word.length
-          .min(filter: db.vocabDefinitionWords.word.like(startsWithLastWord));
+    }
 
-      vocabList = await (db.select(db.vocabs).join([
-        innerJoin(
-          db.vocabDefinitionWords,
-          db.vocabDefinitionWords.vocabId.equalsExp(db.vocabs.id),
-        ),
-      ])
-            ..addColumns([minStartsWithLastWordLength])
-            ..orderBy([
-              OrderingTerm.asc(
-                minStartsWithLastWordLength,
-                nulls: NullsOrder.last,
-              ),
-              OrderingTerm.desc(db.vocabs.common),
-              OrderingTerm.desc(db.vocabs.frequencyScore),
-            ])
-            ..where(Expression.or([
-              db.vocabDefinitionWords.word.isIn(wordsExceptLast),
-              db.vocabDefinitionWords.word.like(startsWithLastWord),
-            ]))
-            ..groupBy(
-              [db.vocabs.id],
-              having: Expression.and([
-                db.vocabDefinitionWords.word
+    // Base forms have their own limit as words starting with the given word could use up all of it
+    final baseForms = englishBaseForms(word);
+    return [
+      ...await getVocab((definition) => definition.word.like('$word%')),
+      if (baseForms.isNotEmpty)
+        ...await getVocab((definition) => definition.word.isIn(baseForms)),
+    ];
+  }
+
+  // Finds vocab with definitions containing all words, with the last one possibly being partial
+  // Words can also be contained as part of one of the hyphenated words
+  // The returned vocab only have their base data
+  Future<List<Vocab>> _getByDefinitionWords(
+    List<String> words,
+    List<_HyphenatedWord> hyphenatedWords,
+  ) async {
+    final word = db.vocabDefinitionWords.word;
+    final startsWithLastWord = word.like('${words.last}%');
+    final allHyphenatedWords = {
+      for (final hyphenated in hyphenatedWords) hyphenated.text,
+    };
+
+    // Create a join that matches all but the last word and starts with for the last word
+    // Then use having to exclude results that don't contain all words
+    final uniqueWords = words.toSet().toList();
+    // Last word might match another word so make sure to separate words correctly
+    late final List<String> wordsExceptLast;
+    if (words.where((e) => e == words.last).length > 1) {
+      wordsExceptLast = uniqueWords;
+    } else {
+      wordsExceptLast = uniqueWords.sublist(0, uniqueWords.length - 1);
+    }
+
+    Expression<bool> anyWord(Expression<bool> condition) =>
+        word.count(filter: condition).isBiggerThanValue(0);
+
+    return (db.select(db.vocabs).join([
+      innerJoin(
+        db.vocabDefinitionWords,
+        db.vocabDefinitionWords.vocabId.equalsExp(db.vocabs.id),
+      ),
+    ])
+          ..orderBy([
+            // There are few of these, so have them first to not be removed by the limit
+            if (allHyphenatedWords.isNotEmpty)
+              OrderingTerm.desc(anyWord(word.isIn(allHyphenatedWords))),
+            // Not by the length of the last word as popular vocab would be removed by the limit, such as
+            // "to believe" for "to b"
+            OrderingTerm.desc(anyWord(word.equals(words.last))),
+            OrderingTerm.desc(db.vocabs.common),
+            OrderingTerm.desc(db.vocabs.frequencyScore),
+          ])
+          ..where(Expression.or([
+            word.isIn([...wordsExceptLast, ...allHyphenatedWords]),
+            startsWithLastWord,
+          ]))
+          ..groupBy(
+            [db.vocabs.id],
+            having: Expression.and([
+              // Counted together as long text has too many words for separate conditions
+              if (hyphenatedWords.isEmpty)
+                word
                     .caseMatch(when: {
-                      for (var w in wordsExceptLast) Variable(w): Variable(w)
+                      for (final w in wordsExceptLast) Variable(w): Variable(w)
                     })
                     .count(distinct: true)
-                    .equals(wordsExceptLast.length),
-                CaseWhenExpression(cases: [
-                  CaseWhen(
-                    db.vocabDefinitionWords.word.like(startsWithLastWord),
-                    then: const Constant(0),
-                  ),
-                ]).count().isBiggerOrEqualValue(1),
-              ]),
-            )
-            ..limit(500))
-          .map((row) => row.readTable(db.vocabs))
-          .get();
+                    .equals(wordsExceptLast.length)
+              else
+                for (final part in wordsExceptLast)
+                  anyWord(word.isIn([
+                    part,
+                    for (final hyphenated in hyphenatedWords)
+                      if (hyphenated.parts.contains(part)) hyphenated.text,
+                  ])),
+              anyWord(startsWithLastWord |
+                  word.isIn([
+                    for (final hyphenated in hyphenatedWords)
+                      if (hyphenated.hasLastWord) hyphenated.text,
+                  ])),
+            ]),
+          )
+          ..limit(500))
+        .map((row) => row.readTable(db.vocabs))
+        .get();
+  }
+
+  // Keeps the given order for equal scores
+  List<Vocab> _sortByScore(
+    List<_ScoredVocab> matches,
+    DefinitionSearchRanker ranker, {
+    List<Vocab> movedReadings = const [],
+  }) {
+    final indexed = matches.indexed.toList()
+      ..sort((a, b) {
+        final scoreComparison = b.$2.score.compareTo(a.$2.score);
+        return scoreComparison != 0 ? scoreComparison : a.$1.compareTo(b.$1);
+      });
+    final sorted = [for (final (_, match) in indexed) match.vocab];
+
+    void moveUp(int index, int lowestPosition) {
+      if (index < lowestPosition) return;
+      sorted.insert(lowestPosition - 1, sorted.removeAt(index));
     }
 
-    if (vocabList.isEmpty) return [];
-
-    // Finish getting vocab
-    await _getAllFromBase(vocabList);
-
-    // Sort by how well search text matches vocab definition
-    // Each nested list is for quality of match
-    //    Nested list 0: definition 1 sub-definition contains only search text
-    //    Nested list 1: definition 1 sub-definition starts with search text
-    //    Nested list 2: exact match in definition 1 other than start
-    //    Nested list 3: exact match in definition 2+
-    //    Nested list 4: no match found
-    List<List<Vocab>> nestedSortingList = [[], [], [], [], []];
-
-    final escapedText = RegExp.escape(cleanedText);
-    // Match word starting with search text
-    final searchTextRegExp = RegExp(
-      r'\b' + escapedText,
-      caseSensitive: false,
-    );
-    // Match search text at the start of string or after ';' and ignore leading/trailing parenthesis
-    final startingRegExp = RegExp(
-      r'(^|(; ))(\([^)]*\) )?\b' + escapedText + r'( \([^)]*\))?',
-      caseSensitive: false,
-    );
-    // Same as startingRegExp but with end of sub-definition
-    final startingEndRegExp = RegExp(
-      startingRegExp.pattern + r'($|;)',
-      caseSensitive: false,
-    );
-
-    outer:
-    for (var vocab in vocabList) {
-      for (int i = 0; i < vocab.definitions.length; i++) {
-        final definition = vocab.definitions[i].definition.removeDiacritics();
-        if (definition.contains(searchTextRegExp)) {
-          if (i == 0) {
-            int foundIndex = definition.indexOf(startingRegExp);
-            if (foundIndex != -1) {
-              if (definition.contains(startingEndRegExp, foundIndex)) {
-                nestedSortingList[0].add(vocab);
-              } else {
-                nestedSortingList[1].add(vocab);
-              }
-            } else {
-              nestedSortingList[2].add(vocab);
-            }
-          } else {
-            nestedSortingList[3].add(vocab);
-          }
-          continue outer;
-        }
-      }
-      nestedSortingList[4].add(vocab);
+    // The exact match is last as moving up the readings can push it down
+    for (final (i, reading) in movedReadings.indexed) {
+      moveUp(
+        sorted.indexWhere((vocab) => vocab.id == reading.id),
+        _lowestReadingPosition + i,
+      );
     }
+    moveUp(sorted.indexWhere(ranker.hasExactGloss), _lowestExactMatchPosition);
+    return sorted;
+  }
 
-    return nestedSortingList[0] +
-        nestedSortingList[1] +
-        nestedSortingList[2] +
-        nestedSortingList[3] +
-        nestedSortingList[4];
+  Future<int> _getMaxFrequencyScore() async {
+    final maxScore = db.vocabs.frequencyScore.max();
+    return _maxFrequencyScore ??= await (db.selectOnly(db.vocabs)
+              ..addColumns([maxScore]))
+            .map((row) => row.read(maxScore))
+            .getSingle() ??
+        0;
   }
 
   Future<VocabNote?> getNote(int vocabId) async {

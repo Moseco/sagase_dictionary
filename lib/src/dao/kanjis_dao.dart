@@ -255,12 +255,7 @@ class KanjisDao extends DatabaseAccessor<AppDatabase> with _$KanjisDaoMixin {
   }
 
   Future<List<Kanji>> search(String text) async {
-    final cleanedText = text
-        .replaceAll('_', '')
-        .replaceAll('%', '')
-        .toLowerCase()
-        .removeDiacritics()
-        .trim();
+    final cleanedText = text.cleanSearchText();
     if (cleanedText.isEmpty) return [];
 
     // If given a single kanji character return only that
@@ -284,12 +279,13 @@ class KanjisDao extends DatabaseAccessor<AppDatabase> with _$KanjisDaoMixin {
         final meaningResults = await _searchByMeaning(cleanedText, splits);
 
         // Search by romaji reading
+        final romaji = cleanedText.normalizeRomaji();
         final searchReading = Subquery(
           db.select(db.kanjiReadings)
             ..where(
               (reading) => Expression.or([
-                reading.readingRomaji.like('$cleanedText%'),
-                reading.readingRomajiSimplified.like('$cleanedText%'),
+                reading.readingRomaji.like('$romaji%'),
+                reading.readingRomajiSimplified.like('$romaji%'),
               ]),
             ),
           'search_reading',
@@ -319,7 +315,7 @@ class KanjisDao extends DatabaseAccessor<AppDatabase> with _$KanjisDaoMixin {
         List<Kanji> exactMatchKanji = [];
         List<Kanji> otherKanji = [];
         for (final row in rows) {
-          if (row.read(minReadingRomajiLength) == cleanedText.length) {
+          if (row.read(minReadingRomajiLength) == romaji.length) {
             exactMatchKanji.add(row.readTable(db.kanjis));
           } else {
             otherKanji.add(row.readTable(db.kanjis));

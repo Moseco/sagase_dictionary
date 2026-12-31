@@ -1,7 +1,9 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:sagase_dictionary/src/database.dart';
 import 'package:sagase_dictionary/src/datamodels/spaced_repetition_datas.dart';
 import 'package:sagase_dictionary/src/dictionary_builder.dart';
 import 'package:sagase_dictionary/src/utils/enums.dart';
+import 'package:sagase_dictionary/src/utils/string_utils.dart';
 import 'package:test/test.dart';
 
 import '../common.dart';
@@ -26,6 +28,69 @@ void main() {
     tearDown(() async {
       await database.close();
     });
+
+    // Adds common vocab that only have what is needed to find them by definition
+    Future<void> addVocabWithWords(
+      List<int> ids,
+      List<String> words, {
+      List<PartOfSpeech>? pos,
+      int frequencyScore = 0,
+    }) async {
+      await database.batch((batch) {
+        for (final id in ids) {
+          batch.insert(
+            database.vocabs,
+            VocabsCompanion(
+              id: Value(id),
+              common: const Value(true),
+              frequencyScore: Value(frequencyScore),
+              pos: Value(pos),
+            ),
+          );
+          batch.insert(
+            database.vocabDefinitions,
+            VocabDefinitionsCompanion.insert(
+              vocabId: id,
+              definition: words.join(' '),
+              waseieigo: false,
+            ),
+          );
+          batch.insertAll(database.vocabDefinitionWords, [
+            for (final word in words.join(' ').splitWords())
+              VocabDefinitionWordsCompanion.insert(word: word, vocabId: id),
+          ]);
+        }
+      });
+    }
+
+    Future<void> addVocabWithReading(
+      int id,
+      String reading,
+      String readingRomaji, {
+      List<PartOfSpeech>? pos,
+      int frequencyScore = 0,
+    }) async {
+      await database.into(database.vocabs).insert(VocabsCompanion(
+            id: Value(id),
+            pos: Value(pos),
+            frequencyScore: Value(frequencyScore),
+          ));
+      await database
+          .into(database.vocabReadings)
+          .insert(VocabReadingsCompanion.insert(
+            vocabId: id,
+            reading: reading,
+            readingRomaji: readingRomaji,
+            primaryPair: const Value(true),
+          ));
+      await database
+          .into(database.vocabDefinitions)
+          .insert(VocabDefinitionsCompanion.insert(
+            vocabId: id,
+            definition: 'definition',
+            waseieigo: false,
+          ));
+    }
 
     Future<void> addSpacedRepetitionData(int id, FrontType frontType) async {
       await database.spacedRepetitionDatasDao.set(
@@ -322,32 +387,62 @@ void main() {
     group('getUsingKanji', () {
       test('Returns vocab with the kanji in a writing', () async {
         final vocabList = await database.vocabsDao.getUsingKanji('行');
+        // 行ける is the most frequent but not common, and the others are almost as frequent
         expect(
           vocabList.map((e) => e.id),
-          [1631370, 1310500, 1578850, 2752010],
+          [1310500, 1578850, 1631370, 2752010],
         );
+      });
+
+      test('Common vocab go before others up to three times as frequent',
+          () async {
+        // The first vocab has the highest score so the ranks are 1, 100, 299 and 301
+        const vocabs = [
+          (id: 1, common: false, frequencyScore: 1000000),
+          (id: 2, common: false, frequencyScore: 999901),
+          (id: 3, common: true, frequencyScore: 999702),
+          (id: 4, common: true, frequencyScore: 999700),
+        ];
+        for (final vocab in vocabs) {
+          await database.into(database.vocabs).insert(
+                VocabsCompanion.insert(
+                  id: Value(vocab.id),
+                  common: Value(vocab.common),
+                  frequencyScore: Value(vocab.frequencyScore),
+                ),
+              );
+          await database.into(database.vocabWritings).insert(
+                VocabWritingsCompanion.insert(
+                  vocabId: vocab.id,
+                  writing: '竹${vocab.id}',
+                ),
+              );
+        }
+
+        final vocabList = await database.vocabsDao.getUsingKanji('竹');
+        expect(vocabList.map((e) => e.id), [1, 3, 2, 4]);
       });
 
       test('Includes writings, readings and definitions', () async {
         final vocabList = await database.vocabsDao.getUsingKanji('行');
-        expect(vocabList[1].id, 1310500);
-        expect(vocabList[1].writings!.length, 7);
-        expect(vocabList[1].writings![0].writing, '上手く行く');
-        expect(vocabList[1].readings.length, 1);
-        expect(vocabList[1].readings[0].reading, 'うまくいく');
-        expect(vocabList[1].definitions.length, 1);
+        expect(vocabList[0].id, 1310500);
+        expect(vocabList[0].writings!.length, 7);
+        expect(vocabList[0].writings![0].writing, '上手く行く');
+        expect(vocabList[0].readings.length, 1);
+        expect(vocabList[0].readings[0].reading, 'うまくいく');
+        expect(vocabList[0].definitions.length, 1);
         expect(
-          vocabList[1].definitions[0].definition,
+          vocabList[0].definitions[0].definition,
           'to go smoothly; to turn out well; to do the trick; to have peaceful relations',
         );
-        expect(vocabList[2].id, 1578850);
-        expect(vocabList[2].writings!.length, 3);
-        expect(vocabList[2].writings![0].writing, '行く');
-        expect(vocabList[2].readings.length, 2);
-        expect(vocabList[2].readings[0].reading, 'いく');
-        expect(vocabList[2].definitions.length, 10);
+        expect(vocabList[1].id, 1578850);
+        expect(vocabList[1].writings!.length, 3);
+        expect(vocabList[1].writings![0].writing, '行く');
+        expect(vocabList[1].readings.length, 2);
+        expect(vocabList[1].readings[0].reading, 'いく');
+        expect(vocabList[1].definitions.length, 10);
         expect(
-          vocabList[2].definitions[0].definition,
+          vocabList[1].definitions[0].definition,
           'to go; to move (in a direction or towards a specific location); to head (towards); to be transported (towards); to reach',
         );
       });
@@ -355,9 +450,9 @@ void main() {
       test('Matches search-only writings', () async {
         // 行ける and 行ける口
         final vocabList = await database.vocabsDao.getUsingKanji('行');
-        expect(vocabList[0].id, 1631370);
-        expect(vocabList[0].writings![0].writing, '行ける');
-        expect(vocabList[0].writings![0].info, [WritingInfo.searchOnlyForm]);
+        expect(vocabList[2].id, 1631370);
+        expect(vocabList[2].writings![0].writing, '行ける');
+        expect(vocabList[2].writings![0].info, [WritingInfo.searchOnlyForm]);
         expect(vocabList[3].id, 2752010);
         expect(vocabList[3].writings![0].writing, 'いける口');
         expect(vocabList[3].writings![1].writing, '行ける口');
@@ -390,6 +485,243 @@ void main() {
           expect(results.length, 2);
           expect(results[0].id, 1000390);
           expect(results[1].id, 1003430);
+        });
+
+        test('Verb ranks above a phrase starting with the search text',
+            () async {
+          // 食べる (to eat) and クソ食らえ (eat shit!)
+          final results = await database.vocabsDao.search('eat');
+          expect(results.map((e) => e.id), [1358280, 2055860]);
+        });
+
+        test('Verb with and without "to" ranks the same', () async {
+          final results = await database.vocabsDao.search('to eat');
+          expect(results.map((e) => e.id), [1358280]);
+        });
+
+        test('Archaic definition ranks below the same regular definition',
+            () async {
+          // レインボー and the archaic 虹霓 only have the definition rainbow
+          final results = await database.vocabsDao.search('rainbow');
+          expect(results.map((e) => e.id), [2059970, 1874980]);
+        });
+
+        test('Definition ranks above a matching romaji reading', () async {
+          // 行く (to go) and 五 (five) with the reading ご
+          final results = await database.vocabsDao.search('go');
+          expect(results[0].id, 1578850);
+          expect(results.map((e) => e.id), contains(1268060));
+        });
+
+        test('Inflected word', () async {
+          // 食べる (to eat)
+          final results = await database.vocabsDao.search('ate');
+          expect(results.map((e) => e.id), contains(1358280));
+          expect((await database.vocabsDao.search('eating'))[0].id, 1358280);
+        });
+
+        test('Inflected word only finds nouns and verbs', () async {
+          await addVocabWithWords([1], ['light'],
+              pos: [PartOfSpeech.adjectiveI]);
+          await addVocabWithWords([2], ['light'], pos: [PartOfSpeech.noun]);
+          final results = await database.vocabsDao.search('lights');
+          expect(results.map((e) => e.id), contains(2));
+          expect(results.map((e) => e.id), isNot(contains(1)));
+          final results2 = await database.vocabsDao.search('light');
+          expect(results2.map((e) => e.id), containsAll([1, 2]));
+        });
+
+        test('Word that only looks inflected', () async {
+          await addVocabWithWords([1], ['your husband;', 'her husband']);
+          await addVocabWithWords([2], ['Pacific herring']);
+          final results = await database.vocabsDao.search('herring');
+          expect(results.map((e) => e.id), contains(2));
+          expect(results.map((e) => e.id), isNot(contains(1)));
+        });
+
+        test('Exact match is not hidden by popular vocab', () async {
+          // Partial word and base form
+          for (final (text, other, startId) in [
+            ('sneak', 'sneaker', 1),
+            ('figures', 'figure', 11),
+          ]) {
+            final popularIds = List.generate(6, (i) => startId + i);
+            final exactId = startId + 6;
+            await addVocabWithWords(
+              popularIds,
+              [other],
+              frequencyScore: 1000000,
+            );
+            await addVocabWithWords([exactId], ['something;', text]);
+            await (database.update(database.vocabDefinitions)
+                  ..where((definition) => definition.vocabId.equals(exactId)))
+                .write(const VocabDefinitionsCompanion(
+              miscInfo: Value([MiscellaneousInfo.archaism]),
+            ));
+
+            final results = await database.vocabsDao.search(text);
+            expect(
+              results.map((e) => e.id),
+              [...popularIds.take(4), exactId, ...popularIds.skip(4)],
+              reason: text,
+            );
+          }
+        });
+
+        test('Exact match that ranks high is not moved', () async {
+          await addVocabWithWords([1], ['sneak']);
+          await addVocabWithWords([2, 3, 4, 5, 6], ['sneaker']);
+          final results = await database.vocabsDao.search('sneak');
+          expect(results.map((e) => e.id), [1, 2, 3, 4, 5, 6]);
+        });
+
+        test('Spaces instead of hyphens', () async {
+          // T-shirt and phonetic-equivalent character
+          for (final (text, id) in [
+            ('t shirt', 1000160),
+            ('t shir', 1000160),
+            ('phonetic equivalent character', 1448890),
+            ('phonetic equivalent char', 1448890),
+          ]) {
+            final results = await database.vocabsDao.search(text);
+            expect(results.map((e) => e.id), [id], reason: text);
+          }
+        });
+
+        test('Multiple hyphenated words', () async {
+          await addVocabWithWords([1], ['well-fed', 'and', 'well-dressed']);
+          for (final text in [
+            'well-fed and well-dressed',
+            'well-fed and well dressed',
+            'well fed and well-dressed',
+            'well fed and well dressed',
+            'well fed and well dres',
+          ]) {
+            final results = await database.vocabsDao.search(text);
+            expect(results.map((e) => e.id), [1], reason: text);
+          }
+          expect(await database.vocabsDao.search('well fed or dressed'), []);
+        });
+
+        test('Limit does not remove base forms', () async {
+          await addVocabWithWords(List.generate(1000, (i) => i + 1), ['ate']);
+          // 食べる (to eat)
+          final results = await database.vocabsDao.search('ate');
+          expect(results.map((e) => e.id), contains(1358280));
+        });
+
+        test('Limit does not remove hyphenated words', () async {
+          await addVocabWithWords(
+            List.generate(500, (i) => i + 1),
+            ['part', 'time'],
+          );
+          await addVocabWithWords([501], ['part-time']);
+          final results = await database.vocabsDao.search('part time');
+          expect(results.map((e) => e.id), contains(501));
+        });
+
+        test('Limit does not remove popular vocab with a partial last word',
+            () async {
+          await addVocabWithWords(
+            List.generate(500, (i) => i + 1),
+            ['to', 'bet'],
+          );
+          await addVocabWithWords(
+            [501],
+            ['to', 'believe'],
+            frequencyScore: 1000000,
+          );
+          final results = await database.vocabsDao.search('to be');
+          expect(results.first.id, 501);
+        });
+
+        test('Limit does not remove a whole last word', () async {
+          await addVocabWithWords(
+            List.generate(500, (i) => i + 1),
+            ['to', 'better'],
+            frequencyScore: 1000000,
+          );
+          await addVocabWithWords([501], ['to', 'bet']);
+          final results = await database.vocabsDao.search('to bet');
+          expect(results.map((e) => e.id), contains(501));
+        });
+
+        test('Popular kind of the search text ranks above a partial word',
+            () async {
+          await addVocabWithWords(
+            [1],
+            ['railway', 'station'],
+            pos: [PartOfSpeech.noun],
+            frequencyScore: 980001,
+          );
+          await addVocabWithWords([2], ['station', 'master']);
+          await addVocabWithWords(
+            [3],
+            ['old', 'station'],
+            pos: [PartOfSpeech.noun],
+          );
+          // Scores are relative to the highest one
+          await addVocabWithWords([4], ['other'], frequencyScore: 1000000);
+          final results = await database.vocabsDao.search('station');
+          expect(results.map((e) => e.id), [1, 2, 3]);
+        });
+
+        test('Hyphens instead of spaces', () async {
+          // dead language
+          final results = await database.vocabsDao.search('dead-language');
+          expect(results.map((e) => e.id), [1310840]);
+        });
+
+        test('Ending with a hyphen ranks the hyphen first', () async {
+          await addVocabWithWords([1], ['part']);
+          await addVocabWithWords([2], ['part-timer']);
+          final results = await database.vocabsDao.search('part-');
+          expect(results.map((e) => e.id).take(2), [2, 1]);
+          final results2 = await database.vocabsDao.search('part');
+          expect(results2.map((e) => e.id).take(2), [1, 2]);
+        });
+
+        test('Ending with + or # ranks the symbol first', () async {
+          await addVocabWithWords([1], ['cry'], frequencyScore: 1000000);
+          await addVocabWithWords([2], ['C++']);
+          await addVocabWithWords([3], ['C#']);
+          expect((await database.vocabsDao.search('c++'))[0].id, 2);
+          expect((await database.vocabsDao.search('c#'))[0].id, 3);
+        });
+
+        test('Full-width text and spaces', () async {
+          // dead language
+          for (final text in ['dead　language', 'ｄｅａｄ　ｌａｎｇ']) {
+            final results = await database.vocabsDao.search(text);
+            expect(results.map((e) => e.id), [1310840], reason: text);
+          }
+        });
+
+        test('Parentheses', () async {
+          await addVocabWithWords([1], ['cricket']);
+          await addVocabWithWords([2], ['cricket', '(insect,', 'not', 'game)']);
+          await addVocabWithWords([3], ['cricket', '(game)']);
+          for (final text in ['cricket (game)', 'cricket (gam']) {
+            final results = await database.vocabsDao.search(text);
+            expect(results.map((e) => e.id), [3, 2], reason: text);
+          }
+          final results = await database.vocabsDao.search('cricket (');
+          expect(results.map((e) => e.id).take(3), [2, 3, 1]);
+        });
+
+        test('Words in another order prefer a whole last word', () async {
+          await addVocabWithWords([1], ['workplace', 'number']);
+          await addVocabWithWords([2], ['work', 'number']);
+          final results = await database.vocabsDao.search('number work');
+          expect(results.map((e) => e.id), [2, 1]);
+        });
+
+        test('Long text', () async {
+          final results = await database.vocabsDao.search('eat ' * 250);
+          expect(results.map((e) => e.id), contains(1358280));
+
+          final words = List.generate(12000, (i) => 'word${i % 1500}');
+          expect(await database.vocabsDao.search(words.join(' ')), isEmpty);
         });
       });
 
@@ -463,6 +795,12 @@ void main() {
         });
       });
 
+      test('Long vowel mark after a small tsu', () async {
+        for (final text in ['アッー', 'あっー', 'ッー']) {
+          expect(await database.vocabsDao.search(text), isEmpty);
+        }
+      });
+
       group('Writing with an iteration mark', () {
         test('Search text with the mark', () async {
           final results = await database.vocabsDao.search('いすゞ自動車');
@@ -503,16 +841,233 @@ void main() {
           expect(results[0].id, 1003430);
         });
 
+        test('Without long vowels', () async {
+          await addVocabWithReading(1, 'こうこう', 'koukou');
+          await addVocabWithReading(2, 'ここ', 'koko');
+          await addVocabWithReading(3, 'ここう', 'kokou');
+          await addVocabWithReading(4, 'ココア', 'kokoa', frequencyScore: 1000);
+          await addVocabWithReading(5, 'おおきい', 'ookii');
+          await addVocabWithReading(6, 'おかあさん', 'okaasan');
+          await addVocabWithReading(7, 'ビール', 'biiru');
+          for (final (text, ids) in [
+            ('koko', [2, 1, 3, 4]),
+            ('kōkō', [2, 1, 3, 4]),
+            ('koukou', [1]),
+            ('okii', [5]),
+            ('okasan', [6]),
+            ('biru', [7]),
+          ]) {
+            final results = await database.vocabsDao.search(text);
+            expect(results.map((e) => e.id), ids, reason: text);
+          }
+        });
+
+        test('Without long vowels ranks popular vocab above a definition',
+            () async {
+          await addVocabWithReading(
+            1,
+            'きょう',
+            'kyou',
+            frequencyScore: 1000000,
+          );
+          await addVocabWithWords([2], ['kyoto']);
+          final results = await database.vocabsDao.search('kyo');
+          expect(results.map((e) => e.id), [1, 2]);
+        });
+
+        test('Last vowel of a verb is not a long vowel', () async {
+          await addVocabWithReading(
+            1,
+            'すう',
+            'suu',
+            pos: [PartOfSpeech.verbGodanU],
+            frequencyScore: 1000000,
+          );
+          await addVocabWithReading(2, 'すう', 'suu', frequencyScore: 1000000);
+          await addVocabWithWords([3], ['su']);
+          final results = await database.vocabsDao.search('su');
+          final ids = results.map((e) => e.id).toList();
+          expect(ids.indexOf(2), lessThan(ids.indexOf(3)));
+          expect(ids.indexOf(3), lessThan(ids.indexOf(1)));
+        });
+
+        test('With and without an apostrophe after ん', () async {
+          await addVocabWithReading(1, 'きんようび', 'kinyoubi');
+          await addVocabWithWords([2], ["don't"]);
+          for (final text in [
+            'kinyoubi',
+            "kin'youbi",
+            'kinyou',
+            "kin'you",
+            'kinyobi',
+          ]) {
+            final results = await database.vocabsDao.search(text);
+            expect(results.map((e) => e.id), [1], reason: text);
+          }
+          final results = await database.vocabsDao.search("don't");
+          expect(results.map((e) => e.id), [2]);
+        });
+
+        test('With and without a hyphen for a long vowel', () async {
+          await addVocabWithReading(1, 'らーめん', 'raamen');
+          for (final text in ['raamen', 'ra-men', 'ramen', 'raam', 'ra-m']) {
+            final results = await database.vocabsDao.search(text);
+            expect(results.map((e) => e.id), [1], reason: text);
+          }
+        });
+
+        test('Other spellings', () async {
+          await addVocabWithReading(1, 'こっち', 'kotchi');
+          await addVocabWithReading(2, 'かんぱい', 'kanpai');
+          for (final (text, id) in [
+            ('kotchi', 1),
+            ('kocchi', 1),
+            ('kanpai', 2),
+            ('kampai', 2),
+            ('kamp', 2),
+          ]) {
+            final results = await database.vocabsDao.search(text);
+            expect(results.map((e) => e.id), [id], reason: text);
+          }
+        });
+
+        test('Vowels that are rarely left out rank as a partial reading',
+            () async {
+          await addVocabWithReading(1, 'ちいさい', 'chiisai');
+          await addVocabWithReading(2, 'ちさいど', 'chisaido');
+          await addVocabWithReading(3, 'ちさい', 'chisai');
+          await addVocabWithWords([4], ['chisain']);
+          final results = await database.vocabsDao.search('chisai');
+          expect(results.map((e) => e.id), [3, 4, 1, 2]);
+        });
+
+        test('Exact reading of popular vocab is not hidden by definitions',
+            () async {
+          await addVocabWithWords(
+            [1, 2, 3, 4, 5, 6],
+            ['make'],
+            frequencyScore: 1000000,
+          );
+          await addVocabWithReading(7, 'まけ', 'make', frequencyScore: 985000);
+          await addVocabWithReading(8, 'まけ', 'make', frequencyScore: 990000);
+          await addVocabWithReading(9, 'まけ', 'make', frequencyScore: 982000);
+          final results = await database.vocabsDao.search('make');
+          expect(results.map((e) => e.id), [1, 2, 3, 8, 7, 4, 5, 6, 9]);
+        });
+
+        test('Moving up a reading does not skip a common one', () async {
+          await addVocabWithReading(1, 'こと', 'koto', frequencyScore: 1000000);
+          for (final id in [2, 3]) {
+            await addVocabWithReading(id, 'こと', 'koto', frequencyScore: 970000);
+            await (database.update(database.vocabs)
+                  ..where((vocab) => vocab.id.equals(id)))
+                .write(const VocabsCompanion(common: Value(true)));
+          }
+          await addVocabWithWords([4, 5, 6], ['koto'], frequencyScore: 999000);
+          // More frequent but not common
+          await addVocabWithReading(7, 'こと', 'koto', frequencyScore: 981000);
+          final results = await database.vocabsDao.search('koto');
+          expect(results.map((e) => e.id).last, 7);
+        });
+
+        test('Exact reading of other vocab is not moved up', () async {
+          await addVocabWithWords(
+            [1, 2, 3, 4, 5, 6],
+            ['game'],
+            frequencyScore: 1000000,
+          );
+          await addVocabWithReading(7, 'ガメ', 'game', frequencyScore: 900000);
+          // Popular but not the main reading
+          await addVocabWithReading(8, 'ほか', 'hoka', frequencyScore: 990000);
+          await database.into(database.vocabReadings).insert(
+                VocabReadingsCompanion.insert(
+                  vocabId: 8,
+                  reading: 'ガメ',
+                  readingRomaji: 'game',
+                ),
+              );
+          final results = await database.vocabsDao.search('game');
+          expect(results.map((e) => e.id).take(6), [1, 2, 3, 4, 5, 6]);
+        });
+
+        test('Moving up a reading keeps the position of an exact match',
+            () async {
+          await addVocabWithWords(
+            [1, 2, 3, 4, 5],
+            ['maker'],
+            frequencyScore: 1000000,
+          );
+          await addVocabWithReading(6, 'まけ', 'make', frequencyScore: 980001);
+          await addVocabWithWords([7], ['something;', 'make']);
+          await (database.update(database.vocabDefinitions)
+                ..where((definition) => definition.vocabId.equals(7)))
+              .write(const VocabDefinitionsCompanion(
+            miscInfo: Value([MiscellaneousInfo.archaism]),
+          ));
+          final results = await database.vocabsDao.search('make');
+          expect(results.map((e) => e.id).take(5), [1, 2, 3, 6, 7]);
+        });
+
+        test('Main reading ranks above another reading', () async {
+          await addVocabWithReading(1, 'ほか', 'hoka', frequencyScore: 1);
+          await database.into(database.vocabReadings).insert(
+                VocabReadingsCompanion.insert(
+                  vocabId: 1,
+                  reading: 'こうこう',
+                  readingRomaji: 'koukou',
+                ),
+              );
+          await addVocabWithReading(2, 'こうこう', 'koukou');
+          for (final text in ['koukou', 'koko']) {
+            final results = await database.vocabsDao.search(text);
+            expect(results.map((e) => e.id), [2, 1], reason: text);
+          }
+        });
+
+        test('Partial reading of popular vocab ranks above a definition',
+            () async {
+          await addVocabWithReading(
+            1,
+            'さがす',
+            'sagasu',
+            frequencyScore: 1000000,
+          );
+          await addVocabWithReading(2, 'さがく', 'sagaku');
+          await addVocabWithWords([3], ['sagas']);
+          await addVocabWithWords([4], ['sagacity']);
+          final results = await database.vocabsDao.search('saga');
+          expect(results.map((e) => e.id), [1, 3, 4, 2]);
+        });
+
+        test('Uses the best score if the reading and definition match',
+            () async {
+          await addVocabWithReading(1, 'たいふう', 'taifuu');
+          await database.into(database.vocabDefinitions).insert(
+                VocabDefinitionsCompanion.insert(
+                  vocabId: 1,
+                  definition: 'taif',
+                  waseieigo: false,
+                ),
+              );
+          await database.into(database.vocabDefinitionWords).insert(
+                VocabDefinitionWordsCompanion.insert(word: 'taif', vocabId: 1),
+              );
+          await addVocabWithReading(2, 'たいふ', 'taifu', frequencyScore: 9000);
+          final results = await database.vocabsDao.search('taif');
+          expect(results.map((e) => e.id), [1, 2]);
+        });
+
         test('Sorts by primary pair', () async {
           final results = await database.vocabsDao.search('un');
           expect(results.length, 6);
           expect(results[0].id, 1001090);
           expect(results[1].id, 2759530);
-          expect(results[2].id, 1003430);
+          // Has the reading ううん
+          expect(results[2].id, 2002400);
+          expect(results[3].id, 1003430);
           // Definition matches for "unsun karuta"
-          expect(results[3].id, 1383800);
-          expect(results[4].id, 2679380);
-          expect(results[5].id, 2002400);
+          expect(results[4].id, 1383800);
+          expect(results[5].id, 2679380);
         });
       });
 
@@ -579,8 +1134,9 @@ void main() {
       });
 
       test('Searching only symbols', () async {
-        final results = await database.vocabsDao.search('.');
-        expect(results.length, 0);
+        for (final text in ['.', '-', '--', '- -']) {
+          expect(await database.vocabsDao.search(text), isEmpty);
+        }
       });
     });
 

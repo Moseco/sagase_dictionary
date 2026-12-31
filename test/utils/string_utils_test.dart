@@ -139,5 +139,43 @@ void main() {
         expect('なゞ'.expandIterationMarks(), 'なな');
       });
     });
+
+    test('removeDiacritics', () {
+      expect(''.removeDiacritics(), '');
+      expect(
+          "Part-time (job) don't".removeDiacritics(), "Part-time (job) don't");
+      expect('café'.removeDiacritics(), 'cafe');
+      expect('Šinzō'.removeDiacritics(), 'Sinzo');
+      expect('e\u0301a'.removeDiacritics(), 'ea');
+      expect('食べる'.removeDiacritics(), '食べる');
+    });
+
+    test('cleanSearchText', () {
+      expect(' Café '.cleanSearchText(), 'cafe');
+      expect('dead\u3000language\u3000'.cleanSearchText(), 'dead language');
+      expect('100%_a'.cleanSearchText(), '100a');
+      expect('_%'.cleanSearchText(), '');
+      expect('食*る'.cleanSearchText(), '食*る');
+    });
+
+    test('removeRomajiApostrophes', () {
+      expect("kin'youbi".removeRomajiApostrophes(), 'kinyoubi');
+      expect("n'".removeRomajiApostrophes(), 'n');
+      expect("it's".removeRomajiApostrophes(), "it's");
+    });
+
+    test('normalizeRomaji', () {
+      expect('ra-men'.normalizeRomaji(), 'raamen');
+      expect('ko-hi-'.normalizeRomaji(), 'koohii');
+      expect('ha--i'.normalizeRomaji(), 'haaai');
+      expect("kin'yo-bi".normalizeRomaji(), 'kinyoobi');
+      expect('raamen'.normalizeRomaji(), 'raamen');
+      expect('kocchi'.normalizeRomaji(), 'kotchi');
+      expect('kampai'.normalizeRomaji(), 'kanpai');
+      expect('kombu'.normalizeRomaji(), 'konbu');
+      expect('kome'.normalizeRomaji(), 'kome');
+      expect('n-'.normalizeRomaji(), 'n-');
+      expect('-'.normalizeRomaji(), '-');
+    });
   });
 }
