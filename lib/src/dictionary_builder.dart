@@ -498,12 +498,23 @@ class DictionaryBuilder {
 
       final readingsByVocab = <int, Set<String>>{};
       final vocabByRegularReading = <String, Set<int>>{};
-      for (final reading in await db.select(db.vocabReadings).get()) {
+      final firstRegularReading = <int, String>{};
+      for (final reading in await (db.select(db.vocabReadings)
+            ..orderBy([(reading) => OrderingTerm.asc(reading.id)]))
+          .get()) {
         (readingsByVocab[reading.vocabId] ??= {}).add(reading.reading);
         if (!reading.isSearchOnlyForm) {
           (vocabByRegularReading[reading.reading] ??= {}).add(reading.vocabId);
+          firstRegularReading[reading.vocabId] ??= reading.reading;
         }
       }
+
+      final commonVocab = {
+        for (final vocab in await (db.select(db.vocabs)
+              ..where((vocab) => vocab.common))
+            .get())
+          vocab.id,
+      };
 
       // Like Vocab.isUsuallyKanaAlone, only the first definition is considered
       final vocabWithDefinition = <int>{};
@@ -563,6 +574,8 @@ class DictionaryBuilder {
       // Jiten gives each kana spelling to the most frequent entry written that way. A kana rank item
       // with the same kana and rank means the item is that entry's kana usage, so it is skipped even
       // if that entry is missing from the dictionary
+      final kanaMatches = <({_FrequencyItem item, List<int> vocabIds})>[];
+      final matchedByFirstReading = <int>{};
       for (int i = 0; i < items.length; i++) {
         reportProgress(items.length + i);
         final item = items[i];
@@ -592,7 +605,23 @@ class DictionaryBuilder {
                   !vocabWithKanjiInRegularWriting.contains(vocabId))
               .toList();
         }
-        for (final vocabId in chosen) {
+        kanaMatches.add((item: item, vocabIds: chosen));
+        matchedByFirstReading
+            .addAll(chosen.where((id) => firstRegularReading[id] == item.term));
+      }
+
+      // The rank is mostly for the vocab that has the kana as its first reading, so others use the rank of
+      // their own first reading, such as はあ, as は is nearly always the particle.
+      // Not if that vocab is uncommon, as with んだ which is mostly short for のだ and not a word for "yes"
+      for (final (:item, :vocabIds) in kanaMatches) {
+        final isFirstReadingOfCommon = vocabIds.any((id) =>
+            commonVocab.contains(id) && firstRegularReading[id] == item.term);
+        for (final vocabId in vocabIds) {
+          if (isFirstReadingOfCommon &&
+              firstRegularReading[vocabId] != item.term &&
+              matchedByFirstReading.contains(vocabId)) {
+            continue;
+          }
           credit(vocabId, item.rank);
         }
       }

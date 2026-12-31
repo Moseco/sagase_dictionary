@@ -1661,6 +1661,73 @@ void main() {
       expect(scores[2173830], 80);
     });
 
+    group('Plain kana item that is the first reading of another vocab', () {
+      Future<Map<int, int>> buildScores(
+        String frequencyList, {
+        required bool isOtherCommon,
+      }) {
+        return _buildFrequencyScores(
+          frequencyList,
+          jmdict: _jmdict('''
+<entry>
+<ent_seq>2028920</ent_seq>
+<r_ele><reb>は</reb>${isOtherCommon ? '<re_pri>spec1</re_pri>' : ''}</r_ele>
+<sense><pos>&prt;</pos><gloss>indicates sentence topic</gloss></sense>
+</entry>
+<entry>
+<ent_seq>2069620</ent_seq>
+<r_ele><reb>はあ</reb></r_ele>
+<r_ele><reb>は</reb></r_ele>
+<sense><pos>&int;</pos><gloss>yes</gloss></sense>
+</entry>
+'''),
+        );
+      }
+
+      const frequencyList = '''[
+["は","freq",{"value":10,"displayValue":"10㋕"}],
+["はあ","freq",{"value":60,"displayValue":"60㋕"}],
+["ものしち","freq",{"value":100,"displayValue":"100㋕"}]
+]''';
+
+      test('Uses the rank of the first reading', () async {
+        final scores = await buildScores(frequencyList, isOtherCommon: true);
+        expect(scores[2028920], 90);
+        expect(scores[2069620], 40);
+      });
+
+      test('Does not depend on the order of the list', () async {
+        final scores = await buildScores(
+          '''[
+["はあ","freq",{"value":60,"displayValue":"60㋕"}],
+["は","freq",{"value":10,"displayValue":"10㋕"}],
+["ものしち","freq",{"value":100,"displayValue":"100㋕"}]
+]''',
+          isOtherCommon: true,
+        );
+        expect(scores[2028920], 90);
+        expect(scores[2069620], 40);
+      });
+
+      test('Is shared if the other vocab is not common', () async {
+        final scores = await buildScores(frequencyList, isOtherCommon: false);
+        expect(scores[2028920], 90);
+        expect(scores[2069620], 90);
+      });
+
+      test('Is shared if the first reading has no rank', () async {
+        final scores = await buildScores(
+          '''[
+["は","freq",{"value":10,"displayValue":"10㋕"}],
+["はあ","freq",{"value":100,"displayValue":"100㋕"}],
+["ものしち","freq",{"value":100,"displayValue":"100㋕"}]
+]''',
+          isOtherCommon: true,
+        );
+        expect(scores[2069620], 90);
+      });
+    });
+
     test('Kanji spelling item skips a vocab where it is a search-only reading',
         () async {
       final scores = await _buildFrequencyScores(
