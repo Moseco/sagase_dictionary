@@ -195,8 +195,17 @@ class AppDatabase extends _$AppDatabase {
           from5To6: (m, schema) async {
             await m.alterTable(TableMigration(schema.kanjis));
 
-            await m.drop(Index('IX_vocab_definition_words_word', ''));
-            await m.createIndex(schema.iXVocabDefinitionWordsWordVocabId);
+            // The dictionary is replaced after an upgrade so the rows are not
+            // copied into the new tables
+            for (final table in <TableInfo>[
+              schema.vocabDefinitionWords,
+              schema.properNounRomajiWords,
+            ]) {
+              await m.deleteTable(table.actualTableName);
+              await m.createTable(table);
+            }
+
+            await m.drop(Index('IX_proper_nouns_romaji', ''));
           },
         )(m, from, to),
       ),

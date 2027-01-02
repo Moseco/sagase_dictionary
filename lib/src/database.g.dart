@@ -1824,15 +1824,6 @@ class $VocabDefinitionWordsTable extends VocabDefinitionWords
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
   $VocabDefinitionWordsTable(this.attachedDatabase, [this._alias]);
-  static const VerificationMeta _idMeta = const VerificationMeta('id');
-  @override
-  late final GeneratedColumn<int> id = GeneratedColumn<int>(
-      'id', aliasedName, false,
-      hasAutoIncrement: true,
-      type: DriftSqlType.int,
-      requiredDuringInsert: false,
-      defaultConstraints:
-          GeneratedColumn.constraintIsAlways('PRIMARY KEY AUTOINCREMENT'));
   static const VerificationMeta _wordMeta = const VerificationMeta('word');
   @override
   late final GeneratedColumn<String> word = GeneratedColumn<String>(
@@ -1847,7 +1838,7 @@ class $VocabDefinitionWordsTable extends VocabDefinitionWords
       'vocab_id', aliasedName, false,
       type: DriftSqlType.int, requiredDuringInsert: true);
   @override
-  List<GeneratedColumn> get $columns => [id, word, vocabId];
+  List<GeneratedColumn> get $columns => [word, vocabId];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -1859,9 +1850,6 @@ class $VocabDefinitionWordsTable extends VocabDefinitionWords
       {bool isInserting = false}) {
     final context = VerificationContext();
     final data = instance.toColumns(true);
-    if (data.containsKey('id')) {
-      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
-    }
     if (data.containsKey('word')) {
       context.handle(
           _wordMeta, word.isAcceptableOrUnknown(data['word']!, _wordMeta));
@@ -1878,13 +1866,11 @@ class $VocabDefinitionWordsTable extends VocabDefinitionWords
   }
 
   @override
-  Set<GeneratedColumn> get $primaryKey => {id};
+  Set<GeneratedColumn> get $primaryKey => {word, vocabId};
   @override
   VocabDefinitionWord map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return VocabDefinitionWord(
-      id: attachedDatabase.typeMapping
-          .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
       word: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}word'])!,
       vocabId: attachedDatabase.typeMapping
@@ -1896,19 +1882,19 @@ class $VocabDefinitionWordsTable extends VocabDefinitionWords
   $VocabDefinitionWordsTable createAlias(String alias) {
     return $VocabDefinitionWordsTable(attachedDatabase, alias);
   }
+
+  @override
+  bool get withoutRowId => true;
 }
 
 class VocabDefinitionWord extends DataClass
     implements Insertable<VocabDefinitionWord> {
-  final int id;
   final String word;
   final int vocabId;
-  const VocabDefinitionWord(
-      {required this.id, required this.word, required this.vocabId});
+  const VocabDefinitionWord({required this.word, required this.vocabId});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
-    map['id'] = Variable<int>(id);
     map['word'] = Variable<String>(word);
     map['vocab_id'] = Variable<int>(vocabId);
     return map;
@@ -1916,7 +1902,6 @@ class VocabDefinitionWord extends DataClass
 
   VocabDefinitionWordsCompanion toCompanion(bool nullToAbsent) {
     return VocabDefinitionWordsCompanion(
-      id: Value(id),
       word: Value(word),
       vocabId: Value(vocabId),
     );
@@ -1926,7 +1911,6 @@ class VocabDefinitionWord extends DataClass
       {ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return VocabDefinitionWord(
-      id: serializer.fromJson<int>(json['id']),
       word: serializer.fromJson<String>(json['word']),
       vocabId: serializer.fromJson<int>(json['vocabId']),
     );
@@ -1935,21 +1919,18 @@ class VocabDefinitionWord extends DataClass
   Map<String, dynamic> toJson({ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
-      'id': serializer.toJson<int>(id),
       'word': serializer.toJson<String>(word),
       'vocabId': serializer.toJson<int>(vocabId),
     };
   }
 
-  VocabDefinitionWord copyWith({int? id, String? word, int? vocabId}) =>
+  VocabDefinitionWord copyWith({String? word, int? vocabId}) =>
       VocabDefinitionWord(
-        id: id ?? this.id,
         word: word ?? this.word,
         vocabId: vocabId ?? this.vocabId,
       );
   VocabDefinitionWord copyWithCompanion(VocabDefinitionWordsCompanion data) {
     return VocabDefinitionWord(
-      id: data.id.present ? data.id.value : this.id,
       word: data.word.present ? data.word.value : this.word,
       vocabId: data.vocabId.present ? data.vocabId.value : this.vocabId,
     );
@@ -1958,7 +1939,6 @@ class VocabDefinitionWord extends DataClass
   @override
   String toString() {
     return (StringBuffer('VocabDefinitionWord(')
-          ..write('id: $id, ')
           ..write('word: $word, ')
           ..write('vocabId: $vocabId')
           ..write(')'))
@@ -1966,48 +1946,41 @@ class VocabDefinitionWord extends DataClass
   }
 
   @override
-  int get hashCode => Object.hash(id, word, vocabId);
+  int get hashCode => Object.hash(word, vocabId);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is VocabDefinitionWord &&
-          other.id == this.id &&
           other.word == this.word &&
           other.vocabId == this.vocabId);
 }
 
 class VocabDefinitionWordsCompanion
     extends UpdateCompanion<VocabDefinitionWord> {
-  final Value<int> id;
   final Value<String> word;
   final Value<int> vocabId;
   const VocabDefinitionWordsCompanion({
-    this.id = const Value.absent(),
     this.word = const Value.absent(),
     this.vocabId = const Value.absent(),
   });
   VocabDefinitionWordsCompanion.insert({
-    this.id = const Value.absent(),
     required String word,
     required int vocabId,
   })  : word = Value(word),
         vocabId = Value(vocabId);
   static Insertable<VocabDefinitionWord> custom({
-    Expression<int>? id,
     Expression<String>? word,
     Expression<int>? vocabId,
   }) {
     return RawValuesInsertable({
-      if (id != null) 'id': id,
       if (word != null) 'word': word,
       if (vocabId != null) 'vocab_id': vocabId,
     });
   }
 
   VocabDefinitionWordsCompanion copyWith(
-      {Value<int>? id, Value<String>? word, Value<int>? vocabId}) {
+      {Value<String>? word, Value<int>? vocabId}) {
     return VocabDefinitionWordsCompanion(
-      id: id ?? this.id,
       word: word ?? this.word,
       vocabId: vocabId ?? this.vocabId,
     );
@@ -2016,9 +1989,6 @@ class VocabDefinitionWordsCompanion
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
-    if (id.present) {
-      map['id'] = Variable<int>(id.value);
-    }
     if (word.present) {
       map['word'] = Variable<String>(word.value);
     }
@@ -2031,7 +2001,6 @@ class VocabDefinitionWordsCompanion
   @override
   String toString() {
     return (StringBuffer('VocabDefinitionWordsCompanion(')
-          ..write('id: $id, ')
           ..write('word: $word, ')
           ..write('vocabId: $vocabId')
           ..write(')'))
@@ -4528,15 +4497,6 @@ class $ProperNounRomajiWordsTable extends ProperNounRomajiWords
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
   $ProperNounRomajiWordsTable(this.attachedDatabase, [this._alias]);
-  static const VerificationMeta _idMeta = const VerificationMeta('id');
-  @override
-  late final GeneratedColumn<int> id = GeneratedColumn<int>(
-      'id', aliasedName, false,
-      hasAutoIncrement: true,
-      type: DriftSqlType.int,
-      requiredDuringInsert: false,
-      defaultConstraints:
-          GeneratedColumn.constraintIsAlways('PRIMARY KEY AUTOINCREMENT'));
   static const VerificationMeta _wordMeta = const VerificationMeta('word');
   @override
   late final GeneratedColumn<String> word = GeneratedColumn<String>(
@@ -4551,7 +4511,7 @@ class $ProperNounRomajiWordsTable extends ProperNounRomajiWords
       'proper_noun_id', aliasedName, false,
       type: DriftSqlType.int, requiredDuringInsert: true);
   @override
-  List<GeneratedColumn> get $columns => [id, word, properNounId];
+  List<GeneratedColumn> get $columns => [word, properNounId];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -4563,9 +4523,6 @@ class $ProperNounRomajiWordsTable extends ProperNounRomajiWords
       {bool isInserting = false}) {
     final context = VerificationContext();
     final data = instance.toColumns(true);
-    if (data.containsKey('id')) {
-      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
-    }
     if (data.containsKey('word')) {
       context.handle(
           _wordMeta, word.isAcceptableOrUnknown(data['word']!, _wordMeta));
@@ -4584,13 +4541,11 @@ class $ProperNounRomajiWordsTable extends ProperNounRomajiWords
   }
 
   @override
-  Set<GeneratedColumn> get $primaryKey => {id};
+  Set<GeneratedColumn> get $primaryKey => {word, properNounId};
   @override
   ProperNounRomajiWord map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return ProperNounRomajiWord(
-      id: attachedDatabase.typeMapping
-          .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
       word: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}word'])!,
       properNounId: attachedDatabase.typeMapping
@@ -4602,19 +4557,19 @@ class $ProperNounRomajiWordsTable extends ProperNounRomajiWords
   $ProperNounRomajiWordsTable createAlias(String alias) {
     return $ProperNounRomajiWordsTable(attachedDatabase, alias);
   }
+
+  @override
+  bool get withoutRowId => true;
 }
 
 class ProperNounRomajiWord extends DataClass
     implements Insertable<ProperNounRomajiWord> {
-  final int id;
   final String word;
   final int properNounId;
-  const ProperNounRomajiWord(
-      {required this.id, required this.word, required this.properNounId});
+  const ProperNounRomajiWord({required this.word, required this.properNounId});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
-    map['id'] = Variable<int>(id);
     map['word'] = Variable<String>(word);
     map['proper_noun_id'] = Variable<int>(properNounId);
     return map;
@@ -4622,7 +4577,6 @@ class ProperNounRomajiWord extends DataClass
 
   ProperNounRomajiWordsCompanion toCompanion(bool nullToAbsent) {
     return ProperNounRomajiWordsCompanion(
-      id: Value(id),
       word: Value(word),
       properNounId: Value(properNounId),
     );
@@ -4632,7 +4586,6 @@ class ProperNounRomajiWord extends DataClass
       {ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return ProperNounRomajiWord(
-      id: serializer.fromJson<int>(json['id']),
       word: serializer.fromJson<String>(json['word']),
       properNounId: serializer.fromJson<int>(json['properNounId']),
     );
@@ -4641,21 +4594,18 @@ class ProperNounRomajiWord extends DataClass
   Map<String, dynamic> toJson({ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
-      'id': serializer.toJson<int>(id),
       'word': serializer.toJson<String>(word),
       'properNounId': serializer.toJson<int>(properNounId),
     };
   }
 
-  ProperNounRomajiWord copyWith({int? id, String? word, int? properNounId}) =>
+  ProperNounRomajiWord copyWith({String? word, int? properNounId}) =>
       ProperNounRomajiWord(
-        id: id ?? this.id,
         word: word ?? this.word,
         properNounId: properNounId ?? this.properNounId,
       );
   ProperNounRomajiWord copyWithCompanion(ProperNounRomajiWordsCompanion data) {
     return ProperNounRomajiWord(
-      id: data.id.present ? data.id.value : this.id,
       word: data.word.present ? data.word.value : this.word,
       properNounId: data.properNounId.present
           ? data.properNounId.value
@@ -4666,7 +4616,6 @@ class ProperNounRomajiWord extends DataClass
   @override
   String toString() {
     return (StringBuffer('ProperNounRomajiWord(')
-          ..write('id: $id, ')
           ..write('word: $word, ')
           ..write('properNounId: $properNounId')
           ..write(')'))
@@ -4674,48 +4623,41 @@ class ProperNounRomajiWord extends DataClass
   }
 
   @override
-  int get hashCode => Object.hash(id, word, properNounId);
+  int get hashCode => Object.hash(word, properNounId);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is ProperNounRomajiWord &&
-          other.id == this.id &&
           other.word == this.word &&
           other.properNounId == this.properNounId);
 }
 
 class ProperNounRomajiWordsCompanion
     extends UpdateCompanion<ProperNounRomajiWord> {
-  final Value<int> id;
   final Value<String> word;
   final Value<int> properNounId;
   const ProperNounRomajiWordsCompanion({
-    this.id = const Value.absent(),
     this.word = const Value.absent(),
     this.properNounId = const Value.absent(),
   });
   ProperNounRomajiWordsCompanion.insert({
-    this.id = const Value.absent(),
     required String word,
     required int properNounId,
   })  : word = Value(word),
         properNounId = Value(properNounId);
   static Insertable<ProperNounRomajiWord> custom({
-    Expression<int>? id,
     Expression<String>? word,
     Expression<int>? properNounId,
   }) {
     return RawValuesInsertable({
-      if (id != null) 'id': id,
       if (word != null) 'word': word,
       if (properNounId != null) 'proper_noun_id': properNounId,
     });
   }
 
   ProperNounRomajiWordsCompanion copyWith(
-      {Value<int>? id, Value<String>? word, Value<int>? properNounId}) {
+      {Value<String>? word, Value<int>? properNounId}) {
     return ProperNounRomajiWordsCompanion(
-      id: id ?? this.id,
       word: word ?? this.word,
       properNounId: properNounId ?? this.properNounId,
     );
@@ -4724,9 +4666,6 @@ class ProperNounRomajiWordsCompanion
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
-    if (id.present) {
-      map['id'] = Variable<int>(id.value);
-    }
     if (word.present) {
       map['word'] = Variable<String>(word.value);
     }
@@ -4739,7 +4678,6 @@ class ProperNounRomajiWordsCompanion
   @override
   String toString() {
     return (StringBuffer('ProperNounRomajiWordsCompanion(')
-          ..write('id: $id, ')
           ..write('word: $word, ')
           ..write('properNounId: $properNounId')
           ..write(')'))
@@ -6899,9 +6837,6 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final Index iXVocabDefinitionsVocabId = Index(
       'IX_vocab_definitions_vocab_id',
       'CREATE INDEX IX_vocab_definitions_vocab_id ON vocab_definitions (vocab_id)');
-  late final Index iXVocabDefinitionWordsWordVocabId = Index(
-      'IX_vocab_definition_words_word_vocab_id',
-      'CREATE INDEX IX_vocab_definition_words_word_vocab_id ON vocab_definition_words (word, vocab_id)');
   late final $KanjisTable kanjis = $KanjisTable(this);
   late final $KanjiReadingsTable kanjiReadings = $KanjiReadingsTable(this);
   late final $KanjiMeaningWordsTable kanjiMeaningWords =
@@ -6936,9 +6871,6 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final Index iXProperNounsReadingRomaji = Index(
       'IX_proper_nouns_reading_romaji',
       'CREATE INDEX IX_proper_nouns_reading_romaji ON proper_nouns (reading_romaji)');
-  late final Index iXProperNounRomajiWordsWord = Index(
-      'IX_proper_noun_romaji_words_word',
-      'CREATE INDEX IX_proper_noun_romaji_words_word ON proper_noun_romaji_words (word)');
   late final $PredefinedDictionaryListsTable predefinedDictionaryLists =
       $PredefinedDictionaryListsTable(this);
   late final $MyDictionaryListsTable myDictionaryLists =
@@ -6974,8 +6906,6 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final Index iXProperNounsReadingRomajiSimplified = Index(
       'IX_proper_nouns_reading_romaji_simplified',
       'CREATE INDEX IX_proper_nouns_reading_romaji_simplified ON proper_nouns (reading_romaji_simplified) WHERE reading_romaji_simplified IS NOT NULL');
-  late final Index iXProperNounsRomaji = Index('IX_proper_nouns_romaji',
-      'CREATE INDEX IX_proper_nouns_romaji ON proper_nouns (romaji)');
   late final Index iXKanjiReadingsReadingSearchForm = Index(
       'IX_kanji_readings_reading_search_form',
       'CREATE INDEX IX_kanji_readings_reading_search_form ON kanji_readings (reading_search_form) WHERE reading_search_form IS NOT NULL');
@@ -7021,7 +6951,6 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         iXVocabReadingsReading,
         iXVocabReadingsReadingRomaji,
         iXVocabDefinitionsVocabId,
-        iXVocabDefinitionWordsWordVocabId,
         kanjis,
         kanjiReadings,
         kanjiMeaningWords,
@@ -7040,7 +6969,6 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         properNounRomajiWords,
         iXProperNounsReading,
         iXProperNounsReadingRomaji,
-        iXProperNounRomajiWordsWord,
         predefinedDictionaryLists,
         myDictionaryLists,
         myDictionaryListItems,
@@ -7057,7 +6985,6 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         iXProperNounsWritingSearchForm,
         iXProperNounsReadingSearchForm,
         iXProperNounsReadingRomajiSimplified,
-        iXProperNounsRomaji,
         iXKanjiReadingsReadingSearchForm,
         iXKanjiReadingsReadingRomajiSimplified
       ];
@@ -7992,13 +7919,11 @@ typedef $$VocabDefinitionsTableProcessedTableManager = ProcessedTableManager<
     PrefetchHooks Function()>;
 typedef $$VocabDefinitionWordsTableCreateCompanionBuilder
     = VocabDefinitionWordsCompanion Function({
-  Value<int> id,
   required String word,
   required int vocabId,
 });
 typedef $$VocabDefinitionWordsTableUpdateCompanionBuilder
     = VocabDefinitionWordsCompanion Function({
-  Value<int> id,
   Value<String> word,
   Value<int> vocabId,
 });
@@ -8012,9 +7937,6 @@ class $$VocabDefinitionWordsTableFilterComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  ColumnFilters<int> get id => $composableBuilder(
-      column: $table.id, builder: (column) => ColumnFilters(column));
-
   ColumnFilters<String> get word => $composableBuilder(
       column: $table.word, builder: (column) => ColumnFilters(column));
 
@@ -8031,9 +7953,6 @@ class $$VocabDefinitionWordsTableOrderingComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  ColumnOrderings<int> get id => $composableBuilder(
-      column: $table.id, builder: (column) => ColumnOrderings(column));
-
   ColumnOrderings<String> get word => $composableBuilder(
       column: $table.word, builder: (column) => ColumnOrderings(column));
 
@@ -8050,9 +7969,6 @@ class $$VocabDefinitionWordsTableAnnotationComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  GeneratedColumn<int> get id =>
-      $composableBuilder(column: $table.id, builder: (column) => column);
-
   GeneratedColumn<String> get word =>
       $composableBuilder(column: $table.word, builder: (column) => column);
 
@@ -8090,22 +8006,18 @@ class $$VocabDefinitionWordsTableTableManager extends RootTableManager<
               $$VocabDefinitionWordsTableAnnotationComposer(
                   $db: db, $table: table),
           updateCompanionCallback: ({
-            Value<int> id = const Value.absent(),
             Value<String> word = const Value.absent(),
             Value<int> vocabId = const Value.absent(),
           }) =>
               VocabDefinitionWordsCompanion(
-            id: id,
             word: word,
             vocabId: vocabId,
           ),
           createCompanionCallback: ({
-            Value<int> id = const Value.absent(),
             required String word,
             required int vocabId,
           }) =>
               VocabDefinitionWordsCompanion.insert(
-            id: id,
             word: word,
             vocabId: vocabId,
           ),
@@ -9819,13 +9731,11 @@ typedef $$ProperNounsTableProcessedTableManager = ProcessedTableManager<
     PrefetchHooks Function()>;
 typedef $$ProperNounRomajiWordsTableCreateCompanionBuilder
     = ProperNounRomajiWordsCompanion Function({
-  Value<int> id,
   required String word,
   required int properNounId,
 });
 typedef $$ProperNounRomajiWordsTableUpdateCompanionBuilder
     = ProperNounRomajiWordsCompanion Function({
-  Value<int> id,
   Value<String> word,
   Value<int> properNounId,
 });
@@ -9839,9 +9749,6 @@ class $$ProperNounRomajiWordsTableFilterComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  ColumnFilters<int> get id => $composableBuilder(
-      column: $table.id, builder: (column) => ColumnFilters(column));
-
   ColumnFilters<String> get word => $composableBuilder(
       column: $table.word, builder: (column) => ColumnFilters(column));
 
@@ -9858,9 +9765,6 @@ class $$ProperNounRomajiWordsTableOrderingComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  ColumnOrderings<int> get id => $composableBuilder(
-      column: $table.id, builder: (column) => ColumnOrderings(column));
-
   ColumnOrderings<String> get word => $composableBuilder(
       column: $table.word, builder: (column) => ColumnOrderings(column));
 
@@ -9878,9 +9782,6 @@ class $$ProperNounRomajiWordsTableAnnotationComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  GeneratedColumn<int> get id =>
-      $composableBuilder(column: $table.id, builder: (column) => column);
-
   GeneratedColumn<String> get word =>
       $composableBuilder(column: $table.word, builder: (column) => column);
 
@@ -9919,22 +9820,18 @@ class $$ProperNounRomajiWordsTableTableManager extends RootTableManager<
               $$ProperNounRomajiWordsTableAnnotationComposer(
                   $db: db, $table: table),
           updateCompanionCallback: ({
-            Value<int> id = const Value.absent(),
             Value<String> word = const Value.absent(),
             Value<int> properNounId = const Value.absent(),
           }) =>
               ProperNounRomajiWordsCompanion(
-            id: id,
             word: word,
             properNounId: properNounId,
           ),
           createCompanionCallback: ({
-            Value<int> id = const Value.absent(),
             required String word,
             required int properNounId,
           }) =>
               ProperNounRomajiWordsCompanion.insert(
-            id: id,
             word: word,
             properNounId: properNounId,
           ),

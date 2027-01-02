@@ -74,9 +74,13 @@ class ProperNounTypeConverter
   }
 }
 
-@TableIndex(name: 'IX_proper_noun_romaji_words_word', columns: {#word})
 class ProperNounRomajiWords extends Table {
-  IntColumn get id => integer().autoIncrement()();
   TextColumn get word => text().customConstraint('NOT NULL COLLATE NOCASE')();
   IntColumn get properNounId => integer()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {word, properNounId};
+
+  @override
+  bool get withoutRowId => true;
 }

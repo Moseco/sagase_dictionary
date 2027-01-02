@@ -56,7 +56,7 @@ void main() {
             ),
           );
           batch.insertAll(database.vocabDefinitionWords, [
-            for (final word in words.join(' ').splitWords())
+            for (final word in words.join(' ').splitWords().toSet())
               VocabDefinitionWordsCompanion.insert(word: word, vocabId: id),
           ]);
         }

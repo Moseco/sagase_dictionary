@@ -64,11 +64,6 @@ void main() {
         'reading_romaji_simplified',
         'IX_vocab_readings_reading_romaji_simplified',
       ),
-      (
-        'vocab_definition_words',
-        'word',
-        'IX_vocab_definition_words_word_vocab_id',
-      ),
       ('kanji_readings', 'reading', 'IX_kanji_readings_reading'),
       (
         'kanji_readings',
@@ -99,12 +94,6 @@ void main() {
         'proper_nouns',
         'reading_romaji_simplified',
         'IX_proper_nouns_reading_romaji_simplified',
-      ),
-      ('proper_nouns', 'romaji', 'IX_proper_nouns_romaji'),
-      (
-        'proper_noun_romaji_words',
-        'word',
-        'IX_proper_noun_romaji_words_word',
       ),
     ];
 
@@ -169,43 +158,37 @@ void main() {
     }
 
     // Shape used by the multiple word searches
-    // (table, index)
-    const wordTables = [
-      ('vocab_definition_words', 'IX_vocab_definition_words_word_vocab_id'),
-      ('kanji_meaning_words', 'IX_kanji_meaning_words_word'),
-      ('proper_noun_romaji_words', 'IX_proper_noun_romaji_words_word'),
-    ];
+    test('IN list OR prefix LIKE on kanji_meaning_words.word uses its index',
+        () async {
+      await expectIndexed(
+        'SELECT * FROM kanji_meaning_words WHERE word IN (?, ?) OR word LIKE ?',
+        3,
+        'kanji_meaning_words',
+        ['IX_kanji_meaning_words_word'],
+      );
+    });
 
-    for (final (table, index) in wordTables) {
-      test('IN list OR prefix LIKE on $table.word uses $index', () async {
-        await expectIndexed(
-          'SELECT * FROM $table WHERE word IN (?, ?) OR word LIKE ?',
-          3,
-          table,
-          [index],
-        );
-      });
-    }
-
-    // One letter can match over 100,000 words, and reading each of them from the table takes as long as finding
-    // them in the index
-    for (final (filter, argCount) in [
-      ('word LIKE ?', 1),
-      ('word IN (?, ?) OR word LIKE ?', 3),
+    // These have no separate index, as one would be a copy of the whole table
+    for (final table in [
+      'vocab_definition_words',
+      'proper_noun_romaji_words',
     ]) {
-      test('vocab ids for $filter only need the index', () async {
-        final plan = await queryPlan(
-          'SELECT vocab_id FROM vocab_definition_words WHERE $filter',
-          argCount,
-        );
-        final searches = plan.where((step) => step.startsWith('SEARCH'));
-        expect(searches, isNotEmpty);
-        expect(
-          searches,
-          everyElement(contains(
-              'USING COVERING INDEX IX_vocab_definition_words_word_vocab_id ')),
-        );
-      });
+      for (final (filter, argCount) in [
+        ('word LIKE ?', 1),
+        ('word IN (?, ?) OR word LIKE ?', 3),
+      ]) {
+        test('$filter on $table uses the primary key', () async {
+          final plan = await queryPlan(
+            'SELECT * FROM $table WHERE $filter',
+            argCount,
+          );
+          expect(plan, isNot(contains(startsWith('SCAN $table'))));
+          expect(
+            plan,
+            contains(startsWith('SEARCH $table USING PRIMARY KEY (word>')),
+          );
+        });
+      }
     }
 
     test('romaji reading OR on vocab_readings uses both indexes', () async {
@@ -236,14 +219,12 @@ void main() {
       await expectIndexed(
         'SELECT * FROM proper_nouns WHERE '
             'id IN (SELECT proper_noun_id FROM proper_noun_romaji_words WHERE word LIKE ?) '
-            'OR reading_romaji LIKE ? OR reading_romaji_simplified LIKE ? OR romaji LIKE ?',
-        4,
+            'OR reading_romaji LIKE ? OR reading_romaji_simplified LIKE ?',
+        3,
         'proper_nouns',
         [
-          'IX_proper_noun_romaji_words_word',
           'IX_proper_nouns_reading_romaji',
           'IX_proper_nouns_reading_romaji_simplified',
-          'IX_proper_nouns_romaji',
         ],
       );
     });

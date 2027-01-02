@@ -94,16 +94,22 @@ class ProperNounsDao extends DatabaseAccessor<AppDatabase>
           db.properNouns.readingRomaji.length,
         );
 
+        // The other parts are only symbols, such as in "banes (" when typing "Banes (Cuba)"
+        final hasMultipleParts = searchRomaji.contains(' ');
+        final searchWord = hasMultipleParts ? splits.single : searchRomaji;
         final matchingRomajiWords = db.selectOnly(db.properNounRomajiWords)
           ..addColumns([db.properNounRomajiWords.properNounId])
-          ..where(db.properNounRomajiWords.word.like('$searchRomaji%'));
+          ..where(db.properNounRomajiWords.word.like('$searchWord%'));
 
         return (db.select(db.properNouns)
               ..where((properNoun) => Expression.or([
-                    properNoun.id.isInQuery(matchingRomajiWords),
+                    Expression.and([
+                      properNoun.id.isInQuery(matchingRomajiWords),
+                      if (hasMultipleParts)
+                        properNoun.romaji.like('$cleanedText%'),
+                    ]),
                     properNoun.readingRomaji.like('$readingRomaji%'),
                     properNoun.readingRomajiSimplified.like('$readingRomaji%'),
-                    properNoun.romaji.like('$cleanedText%'),
                   ]))
               ..orderBy([(properNoun) => OrderingTerm.asc(lengthColumn)])
               ..limit(500))
@@ -131,9 +137,13 @@ class ProperNounsDao extends DatabaseAccessor<AppDatabase>
           ),
         ])
               ..addColumns([minStartsWithLastWordLength])
-              ..where(Expression.or([
-                db.properNounRomajiWords.word.isIn(wordsExceptLast),
-                db.properNounRomajiWords.word.like(startsWithLastWord),
+              ..where(Expression.and([
+                Expression.or([
+                  db.properNounRomajiWords.word.isIn(wordsExceptLast),
+                  db.properNounRomajiWords.word.like(startsWithLastWord),
+                ]),
+                // The same word can match twice, so "tokyo t" would find names that are only "Tokyo"
+                db.properNouns.romaji.contains(' '),
               ]))
               ..orderBy([
                 OrderingTerm.asc(

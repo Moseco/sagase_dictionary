@@ -3553,7 +3553,6 @@ final class Schema6 extends i0.VersionedSchema {
     iXVocabReadingsReading,
     iXVocabReadingsReadingRomaji,
     iXVocabDefinitionsVocabId,
-    iXVocabDefinitionWordsWordVocabId,
     kanjis,
     kanjiReadings,
     kanjiMeaningWords,
@@ -3572,7 +3571,6 @@ final class Schema6 extends i0.VersionedSchema {
     properNounRomajiWords,
     iXProperNounsReading,
     iXProperNounsReadingRomaji,
-    iXProperNounRomajiWordsWord,
     predefinedDictionaryLists,
     myDictionaryLists,
     myDictionaryListItems,
@@ -3589,7 +3587,6 @@ final class Schema6 extends i0.VersionedSchema {
     iXProperNounsWritingSearchForm,
     iXProperNounsReadingSearchForm,
     iXProperNounsReadingRomajiSimplified,
-    iXProperNounsRomaji,
     iXKanjiReadingsReadingSearchForm,
     iXKanjiReadingsReadingRomajiSimplified,
   ];
@@ -3680,14 +3677,15 @@ final class Schema6 extends i0.VersionedSchema {
         attachedDatabase: database,
       ),
       alias: null);
-  late final Shape4 vocabDefinitionWords = Shape4(
+  late final Shape37 vocabDefinitionWords = Shape37(
       source: i0.VersionedTable(
         entityName: 'vocab_definition_words',
-        withoutRowId: false,
+        withoutRowId: true,
         isStrict: false,
-        tableConstraints: [],
+        tableConstraints: [
+          'PRIMARY KEY(word, vocab_id)',
+        ],
         columns: [
-          _column_86,
           _column_180,
           _column_87,
         ],
@@ -3708,10 +3706,7 @@ final class Schema6 extends i0.VersionedSchema {
   final i1.Index iXVocabDefinitionsVocabId = i1.Index(
       'IX_vocab_definitions_vocab_id',
       'CREATE INDEX IX_vocab_definitions_vocab_id ON vocab_definitions (vocab_id)');
-  final i1.Index iXVocabDefinitionWordsWordVocabId = i1.Index(
-      'IX_vocab_definition_words_word_vocab_id',
-      'CREATE INDEX IX_vocab_definition_words_word_vocab_id ON vocab_definition_words (word, vocab_id)');
-  late final Shape37 kanjis = Shape37(
+  late final Shape38 kanjis = Shape38(
       source: i0.VersionedTable(
         entityName: 'kanjis',
         withoutRowId: false,
@@ -3883,14 +3878,15 @@ final class Schema6 extends i0.VersionedSchema {
         attachedDatabase: database,
       ),
       alias: null);
-  late final Shape14 properNounRomajiWords = Shape14(
+  late final Shape39 properNounRomajiWords = Shape39(
       source: i0.VersionedTable(
         entityName: 'proper_noun_romaji_words',
-        withoutRowId: false,
+        withoutRowId: true,
         isStrict: false,
-        tableConstraints: [],
+        tableConstraints: [
+          'PRIMARY KEY(word, proper_noun_id)',
+        ],
         columns: [
-          _column_86,
           _column_180,
           _column_149,
         ],
@@ -3902,9 +3898,6 @@ final class Schema6 extends i0.VersionedSchema {
   final i1.Index iXProperNounsReadingRomaji = i1.Index(
       'IX_proper_nouns_reading_romaji',
       'CREATE INDEX IX_proper_nouns_reading_romaji ON proper_nouns (reading_romaji)');
-  final i1.Index iXProperNounRomajiWordsWord = i1.Index(
-      'IX_proper_noun_romaji_words_word',
-      'CREATE INDEX IX_proper_noun_romaji_words_word ON proper_noun_romaji_words (word)');
   late final Shape32 predefinedDictionaryLists = Shape32(
       source: i0.VersionedTable(
         entityName: 'predefined_dictionary_lists',
@@ -4076,8 +4069,6 @@ final class Schema6 extends i0.VersionedSchema {
   final i1.Index iXProperNounsReadingRomajiSimplified = i1.Index(
       'IX_proper_nouns_reading_romaji_simplified',
       'CREATE INDEX IX_proper_nouns_reading_romaji_simplified ON proper_nouns (reading_romaji_simplified) WHERE reading_romaji_simplified IS NOT NULL');
-  final i1.Index iXProperNounsRomaji = i1.Index('IX_proper_nouns_romaji',
-      'CREATE INDEX IX_proper_nouns_romaji ON proper_nouns (romaji)');
   final i1.Index iXKanjiReadingsReadingSearchForm = i1.Index(
       'IX_kanji_readings_reading_search_form',
       'CREATE INDEX IX_kanji_readings_reading_search_form ON kanji_readings (reading_search_form) WHERE reading_search_form IS NOT NULL');
@@ -4088,6 +4079,14 @@ final class Schema6 extends i0.VersionedSchema {
 
 class Shape37 extends i0.VersionedTable {
   Shape37({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<String> get word =>
+      columnsByName['word']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get vocabId =>
+      columnsByName['vocab_id']! as i1.GeneratedColumn<int>;
+}
+
+class Shape38 extends i0.VersionedTable {
+  Shape38({required super.source, required super.alias}) : super.aliased();
   i1.GeneratedColumn<int> get id =>
       columnsByName['id']! as i1.GeneratedColumn<int>;
   i1.GeneratedColumn<String> get kanji =>
@@ -4108,6 +4107,14 @@ class Shape37 extends i0.VersionedTable {
       columnsByName['meaning']! as i1.GeneratedColumn<String>;
   i1.GeneratedColumn<String> get strokes =>
       columnsByName['strokes']! as i1.GeneratedColumn<String>;
+}
+
+class Shape39 extends i0.VersionedTable {
+  Shape39({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<String> get word =>
+      columnsByName['word']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get properNounId =>
+      columnsByName['proper_noun_id']! as i1.GeneratedColumn<int>;
 }
 
 i0.MigrationStepWithVersion migrationSteps({

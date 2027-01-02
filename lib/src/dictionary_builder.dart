@@ -2860,15 +2860,15 @@ class DictionaryBuilder {
       // Combine the romaji of all senses
       String romaji = senses.join('; ');
 
-      // If romaji contains multiple words or was changed by removing diacritics or apostrophes add them to romaji words
-      final words = romaji
-          .toLowerCase()
-          .removeDiacritics()
-          .removeRomajiApostrophes()
-          .splitWords()
-          .toSet()
-          .toList();
-      if (words.isNotEmpty && words[0] != romaji.toLowerCase()) {
+      final searchRomaji =
+          romaji.toLowerCase().removeDiacritics().removeRomajiApostrophes();
+      final words = {
+        ...searchRomaji.splitWords(),
+        // Also with its symbols as they can be typed, such as "yahoo!"
+        searchRomaji.split(' ').first,
+      };
+      // Searching the reading romaji already finds a single word that is the same
+      if (words.length > 1 || words.single != readingRomaji) {
         for (final word in words) {
           properNounRomajiWords.add(ProperNounRomajiWordsCompanion(
             word: Value(word),

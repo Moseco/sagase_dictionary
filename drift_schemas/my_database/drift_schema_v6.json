@@ -550,22 +550,6 @@
         "was_declared_in_moor": false,
         "columns": [
           {
-            "name": "id",
-            "getter_name": "id",
-            "moor_type": "int",
-            "nullable": false,
-            "customConstraints": null,
-            "defaultConstraints": "PRIMARY KEY AUTOINCREMENT",
-            "dialectAwareDefaultConstraints": {
-              "sqlite": "PRIMARY KEY AUTOINCREMENT"
-            },
-            "default_dart": null,
-            "default_client_dart": null,
-            "dsl_features": [
-              "auto-increment"
-            ]
-          },
-          {
             "name": "word",
             "getter_name": "word",
             "moor_type": "string",
@@ -587,8 +571,12 @@
           }
         ],
         "is_virtual": false,
-        "without_rowid": false,
-        "constraints": []
+        "without_rowid": true,
+        "constraints": [],
+        "explicit_pk": [
+          "word",
+          "vocab_id"
+        ]
       }
     },
     {
@@ -707,29 +695,6 @@
     },
     {
       "id": 14,
-      "references": [
-        7
-      ],
-      "type": "index",
-      "data": {
-        "on": 7,
-        "name": "IX_vocab_definition_words_word_vocab_id",
-        "sql": null,
-        "unique": false,
-        "columns": [
-          {
-            "column": "word",
-            "order_by": null
-          },
-          {
-            "column": "vocab_id",
-            "order_by": null
-          }
-        ]
-      }
-    },
-    {
-      "id": 15,
       "references": [],
       "type": "table",
       "data": {
@@ -865,7 +830,7 @@
       }
     },
     {
-      "id": 16,
+      "id": 15,
       "references": [],
       "type": "table",
       "data": {
@@ -959,7 +924,7 @@
       }
     },
     {
-      "id": 17,
+      "id": 16,
       "references": [],
       "type": "table",
       "data": {
@@ -1009,13 +974,13 @@
       }
     },
     {
-      "id": 18,
+      "id": 17,
       "references": [
-        15
+        14
       ],
       "type": "index",
       "data": {
-        "on": 15,
+        "on": 14,
         "name": "IX_kanjis_radical",
         "sql": null,
         "unique": false,
@@ -1028,13 +993,13 @@
       }
     },
     {
-      "id": 19,
+      "id": 18,
       "references": [
-        16
+        15
       ],
       "type": "index",
       "data": {
-        "on": 16,
+        "on": 15,
         "name": "IX_kanji_readings_kanji_id",
         "sql": null,
         "unique": false,
@@ -1047,19 +1012,38 @@
       }
     },
     {
-      "id": 20,
+      "id": 19,
       "references": [
-        16
+        15
       ],
       "type": "index",
       "data": {
-        "on": 16,
+        "on": 15,
         "name": "IX_kanji_readings_reading",
         "sql": null,
         "unique": false,
         "columns": [
           {
             "column": "reading",
+            "order_by": null
+          }
+        ]
+      }
+    },
+    {
+      "id": 20,
+      "references": [
+        15
+      ],
+      "type": "index",
+      "data": {
+        "on": 15,
+        "name": "IX_kanji_readings_reading_romaji",
+        "sql": null,
+        "unique": false,
+        "columns": [
+          {
+            "column": "reading_romaji",
             "order_by": null
           }
         ]
@@ -1073,25 +1057,6 @@
       "type": "index",
       "data": {
         "on": 16,
-        "name": "IX_kanji_readings_reading_romaji",
-        "sql": null,
-        "unique": false,
-        "columns": [
-          {
-            "column": "reading_romaji",
-            "order_by": null
-          }
-        ]
-      }
-    },
-    {
-      "id": 22,
-      "references": [
-        17
-      ],
-      "type": "index",
-      "data": {
-        "on": 17,
         "name": "IX_kanji_meaning_words_word",
         "sql": null,
         "unique": false,
@@ -1104,7 +1069,7 @@
       }
     },
     {
-      "id": 23,
+      "id": 22,
       "references": [],
       "type": "table",
       "data": {
@@ -1221,7 +1186,7 @@
       }
     },
     {
-      "id": 24,
+      "id": 23,
       "references": [],
       "type": "table",
       "data": {
@@ -1258,7 +1223,7 @@
       }
     },
     {
-      "id": 25,
+      "id": 24,
       "references": [],
       "type": "table",
       "data": {
@@ -1298,7 +1263,7 @@
       }
     },
     {
-      "id": 26,
+      "id": 25,
       "references": [],
       "type": "table",
       "data": {
@@ -1338,7 +1303,7 @@
       }
     },
     {
-      "id": 27,
+      "id": 26,
       "references": [],
       "type": "table",
       "data": {
@@ -1484,13 +1449,13 @@
       }
     },
     {
-      "id": 28,
+      "id": 27,
       "references": [
-        27
+        26
       ],
       "type": "index",
       "data": {
-        "on": 27,
+        "on": 26,
         "name": "UK_radicals_radical",
         "sql": null,
         "unique": true,
@@ -1503,7 +1468,7 @@
       }
     },
     {
-      "id": 29,
+      "id": 28,
       "references": [],
       "type": "table",
       "data": {
@@ -1617,29 +1582,13 @@
       }
     },
     {
-      "id": 30,
+      "id": 29,
       "references": [],
       "type": "table",
       "data": {
         "name": "proper_noun_romaji_words",
         "was_declared_in_moor": false,
         "columns": [
-          {
-            "name": "id",
-            "getter_name": "id",
-            "moor_type": "int",
-            "nullable": false,
-            "customConstraints": null,
-            "defaultConstraints": "PRIMARY KEY AUTOINCREMENT",
-            "dialectAwareDefaultConstraints": {
-              "sqlite": "PRIMARY KEY AUTOINCREMENT"
-            },
-            "default_dart": null,
-            "default_client_dart": null,
-            "dsl_features": [
-              "auto-increment"
-            ]
-          },
           {
             "name": "word",
             "getter_name": "word",
@@ -1662,18 +1611,22 @@
           }
         ],
         "is_virtual": false,
-        "without_rowid": false,
-        "constraints": []
+        "without_rowid": true,
+        "constraints": [],
+        "explicit_pk": [
+          "word",
+          "proper_noun_id"
+        ]
       }
     },
     {
-      "id": 31,
+      "id": 30,
       "references": [
-        29
+        28
       ],
       "type": "index",
       "data": {
-        "on": 29,
+        "on": 28,
         "name": "IX_proper_nouns_reading",
         "sql": null,
         "unique": false,
@@ -1686,13 +1639,13 @@
       }
     },
     {
-      "id": 32,
+      "id": 31,
       "references": [
-        29
+        28
       ],
       "type": "index",
       "data": {
-        "on": 29,
+        "on": 28,
         "name": "IX_proper_nouns_reading_romaji",
         "sql": null,
         "unique": false,
@@ -1705,26 +1658,7 @@
       }
     },
     {
-      "id": 33,
-      "references": [
-        30
-      ],
-      "type": "index",
-      "data": {
-        "on": 30,
-        "name": "IX_proper_noun_romaji_words_word",
-        "sql": null,
-        "unique": false,
-        "columns": [
-          {
-            "column": "word",
-            "order_by": null
-          }
-        ]
-      }
-    },
-    {
-      "id": 34,
+      "id": 32,
       "references": [],
       "type": "table",
       "data": {
@@ -1830,7 +1764,7 @@
       }
     },
     {
-      "id": 35,
+      "id": 33,
       "references": [],
       "type": "table",
       "data": {
@@ -1904,7 +1838,7 @@
       }
     },
     {
-      "id": 36,
+      "id": 34,
       "references": [],
       "type": "table",
       "data": {
@@ -1975,13 +1909,13 @@
       }
     },
     {
-      "id": 37,
+      "id": 35,
       "references": [
-        36
+        34
       ],
       "type": "index",
       "data": {
-        "on": 36,
+        "on": 34,
         "name": "IX_my_dictionary_list_items_item_id_type",
         "sql": null,
         "unique": false,
@@ -1998,7 +1932,7 @@
       }
     },
     {
-      "id": 38,
+      "id": 36,
       "references": [],
       "type": "table",
       "data": {
@@ -2036,13 +1970,13 @@
       }
     },
     {
-      "id": 39,
+      "id": 37,
       "references": [
-        38
+        36
       ],
       "type": "index",
       "data": {
-        "on": 38,
+        "on": 36,
         "name": "IX_kanji_component_connections_kanji",
         "sql": null,
         "unique": false,
@@ -2055,7 +1989,7 @@
       }
     },
     {
-      "id": 40,
+      "id": 38,
       "references": [],
       "type": "table",
       "data": {
@@ -2092,7 +2026,7 @@
       }
     },
     {
-      "id": 41,
+      "id": 39,
       "references": [],
       "type": "table",
       "data": {
@@ -2172,7 +2106,7 @@
       }
     },
     {
-      "id": 42,
+      "id": 40,
       "references": [],
       "type": "table",
       "data": {
@@ -2400,7 +2334,7 @@
       }
     },
     {
-      "id": 43,
+      "id": 41,
       "references": [],
       "type": "table",
       "data": {
@@ -2480,13 +2414,13 @@
       }
     },
     {
-      "id": 44,
+      "id": 42,
       "references": [
-        43
+        41
       ],
       "type": "index",
       "data": {
-        "on": 43,
+        "on": 41,
         "name": "UX_flashcard_set_reports_flashcard_set_id_and_date",
         "sql": null,
         "unique": true,
@@ -2503,7 +2437,7 @@
       }
     },
     {
-      "id": 45,
+      "id": 43,
       "references": [],
       "type": "table",
       "data": {
@@ -2537,13 +2471,13 @@
       }
     },
     {
-      "id": 46,
+      "id": 44,
       "references": [
-        29
+        28
       ],
       "type": "index",
       "data": {
-        "on": 29,
+        "on": 28,
         "name": "IX_proper_nouns_writing",
         "sql": "CREATE INDEX IX_proper_nouns_writing\nON proper_nouns(writing) WHERE writing IS NOT NULL;",
         "unique": false,
@@ -2551,13 +2485,13 @@
       }
     },
     {
-      "id": 47,
+      "id": 45,
       "references": [
-        29
+        28
       ],
       "type": "index",
       "data": {
-        "on": 29,
+        "on": 28,
         "name": "IX_proper_nouns_writing_search_form",
         "sql": "CREATE INDEX IX_proper_nouns_writing_search_form\nON proper_nouns(writing_search_form) WHERE writing_search_form IS NOT NULL;",
         "unique": false,
@@ -2565,13 +2499,13 @@
       }
     },
     {
-      "id": 48,
+      "id": 46,
       "references": [
-        29
+        28
       ],
       "type": "index",
       "data": {
-        "on": 29,
+        "on": 28,
         "name": "IX_proper_nouns_reading_search_form",
         "sql": "CREATE INDEX IX_proper_nouns_reading_search_form\nON proper_nouns(reading_search_form) WHERE reading_search_form IS NOT NULL;",
         "unique": false,
@@ -2579,13 +2513,13 @@
       }
     },
     {
-      "id": 49,
+      "id": 47,
       "references": [
-        29
+        28
       ],
       "type": "index",
       "data": {
-        "on": 29,
+        "on": 28,
         "name": "IX_proper_nouns_reading_romaji_simplified",
         "sql": "CREATE INDEX IX_proper_nouns_reading_romaji_simplified\nON proper_nouns(reading_romaji_simplified) WHERE reading_romaji_simplified IS NOT NULL;",
         "unique": false,
@@ -2593,27 +2527,13 @@
       }
     },
     {
-      "id": 50,
+      "id": 48,
       "references": [
-        29
+        15
       ],
       "type": "index",
       "data": {
-        "on": 29,
-        "name": "IX_proper_nouns_romaji",
-        "sql": "CREATE INDEX IX_proper_nouns_romaji\nON proper_nouns(romaji);",
-        "unique": false,
-        "columns": []
-      }
-    },
-    {
-      "id": 51,
-      "references": [
-        16
-      ],
-      "type": "index",
-      "data": {
-        "on": 16,
+        "on": 15,
         "name": "IX_kanji_readings_reading_search_form",
         "sql": "CREATE INDEX IX_kanji_readings_reading_search_form\nON kanji_readings(reading_search_form) WHERE reading_search_form IS NOT NULL;",
         "unique": false,
@@ -2621,13 +2541,13 @@
       }
     },
     {
-      "id": 52,
+      "id": 49,
       "references": [
-        16
+        15
       ],
       "type": "index",
       "data": {
-        "on": 16,
+        "on": 15,
         "name": "IX_kanji_readings_reading_romaji_simplified",
         "sql": "CREATE INDEX IX_kanji_readings_reading_romaji_simplified\nON kanji_readings(reading_romaji_simplified) WHERE reading_romaji_simplified IS NOT NULL;",
         "unique": false,
@@ -2704,7 +2624,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"vocab_definition_words\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"word\" TEXT NOT NULL COLLATE NOCASE, \"vocab_id\" INTEGER NOT NULL);"
+          "sql": "CREATE TABLE IF NOT EXISTS \"vocab_definition_words\" (\"word\" TEXT NOT NULL COLLATE NOCASE, \"vocab_id\" INTEGER NOT NULL, PRIMARY KEY (\"word\", \"vocab_id\")) WITHOUT ROWID;"
         }
       ]
     },
@@ -2759,15 +2679,6 @@
         {
           "dialect": "sqlite",
           "sql": "CREATE INDEX IX_vocab_definitions_vocab_id ON vocab_definitions (vocab_id)"
-        }
-      ]
-    },
-    {
-      "name": "IX_vocab_definition_words_word_vocab_id",
-      "sql": [
-        {
-          "dialect": "sqlite",
-          "sql": "CREATE INDEX IX_vocab_definition_words_word_vocab_id ON vocab_definition_words (word, vocab_id)"
         }
       ]
     },
@@ -2911,7 +2822,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"proper_noun_romaji_words\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"word\" TEXT NOT NULL COLLATE NOCASE, \"proper_noun_id\" INTEGER NOT NULL);"
+          "sql": "CREATE TABLE IF NOT EXISTS \"proper_noun_romaji_words\" (\"word\" TEXT NOT NULL COLLATE NOCASE, \"proper_noun_id\" INTEGER NOT NULL, PRIMARY KEY (\"word\", \"proper_noun_id\")) WITHOUT ROWID;"
         }
       ]
     },
@@ -2930,15 +2841,6 @@
         {
           "dialect": "sqlite",
           "sql": "CREATE INDEX IX_proper_nouns_reading_romaji ON proper_nouns (reading_romaji)"
-        }
-      ]
-    },
-    {
-      "name": "IX_proper_noun_romaji_words_word",
-      "sql": [
-        {
-          "dialect": "sqlite",
-          "sql": "CREATE INDEX IX_proper_noun_romaji_words_word ON proper_noun_romaji_words (word)"
         }
       ]
     },
@@ -3083,15 +2985,6 @@
         {
           "dialect": "sqlite",
           "sql": "CREATE INDEX IX_proper_nouns_reading_romaji_simplified ON proper_nouns (reading_romaji_simplified) WHERE reading_romaji_simplified IS NOT NULL"
-        }
-      ]
-    },
-    {
-      "name": "IX_proper_nouns_romaji",
-      "sql": [
-        {
-          "dialect": "sqlite",
-          "sql": "CREATE INDEX IX_proper_nouns_romaji ON proper_nouns (romaji)"
         }
       ]
     },

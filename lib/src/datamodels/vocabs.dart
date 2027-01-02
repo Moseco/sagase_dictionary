@@ -148,14 +148,15 @@ class VocabDefinitions extends Table {
       text().map(const VocabReferenceConverter()).nullable()();
 }
 
-@TableIndex(
-  name: 'IX_vocab_definition_words_word_vocab_id',
-  columns: {#word, #vocabId},
-)
 class VocabDefinitionWords extends Table {
-  IntColumn get id => integer().autoIncrement()();
   TextColumn get word => text().customConstraint('NOT NULL COLLATE NOCASE')();
   IntColumn get vocabId => integer()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {word, vocabId};
+
+  @override
+  bool get withoutRowId => true;
 }
 
 class VocabExample {

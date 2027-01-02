@@ -1,5 +1,6 @@
 class SagaseDictionaryConstants {
   static const int dictionaryVersion = 16;
+  static const int properNounDictionaryVersion = 1;
 
   static const int dictionaryListIdJouyou = 0;
   static const int dictionaryListIdJlptVocabN1 = 1;

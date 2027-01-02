@@ -1320,7 +1320,10 @@ void main() {
         expect(properNouns[1].readingRomajiSimplified, null);
         expect(properNouns[1].romaji, 'Tanaka Sakura');
         expect(properNouns[1].types, [ProperNounType.fullName]);
-        expect(await romajiWords(properNouns[1]), ['tanaka', 'sakura']);
+        expect(
+          await romajiWords(properNouns[1]),
+          unorderedEquals(['tanaka', 'sakura']),
+        );
       });
 
       test('Writing with multiple types', () async {
@@ -1335,7 +1338,7 @@ void main() {
           ProperNounType.placeName,
           ProperNounType.surname,
         ]);
-        expect(await romajiWords(properNouns[2]), isEmpty);
+        expect(await romajiWords(properNouns[2]), ['tokyo']);
       });
 
       test('Katakana reading', () async {
@@ -1347,7 +1350,7 @@ void main() {
         expect(properNouns[3].readingRomajiSimplified, null);
         expect(properNouns[3].romaji, 'Venus');
         expect(properNouns[3].types, [ProperNounType.personName]);
-        expect(await romajiWords(properNouns[3]), isEmpty);
+        expect(await romajiWords(properNouns[3]), ['venus']);
       });
 
       test('Romaji with parentheses', () async {
@@ -1362,15 +1365,18 @@ void main() {
           'Japanese Aerospace Exploration Agency (JAXA) (formerly NASDA)',
         );
         expect(properNouns[4].types, [ProperNounType.organization]);
-        expect(await romajiWords(properNouns[4]), [
-          'japanese',
-          'aerospace',
-          'exploration',
-          'agency',
-          'jaxa',
-          'formerly',
-          'nasda',
-        ]);
+        expect(
+          await romajiWords(properNouns[4]),
+          unorderedEquals([
+            'japanese',
+            'aerospace',
+            'exploration',
+            'agency',
+            'jaxa',
+            'formerly',
+            'nasda',
+          ]),
+        );
       });
 
       test('Romaji with a macron, dates and punctuation', () async {
@@ -1385,18 +1391,21 @@ void main() {
           'Shinzō Abe (1954.9.21-2022.7.8; Prime Minister of Japan 2006-2007 and 2012-2020)',
         );
         expect(properNouns[5].types, [ProperNounType.fullName]);
-        expect(await romajiWords(properNouns[5]), [
-          'shinzo',
-          'abe',
-          '1954.9.21-2022.7.8',
-          'prime',
-          'minister',
-          'of',
-          'japan',
-          '2006-2007',
-          'and',
-          '2012-2020',
-        ]);
+        expect(
+          await romajiWords(properNouns[5]),
+          unorderedEquals([
+            'shinzo',
+            'abe',
+            '1954.9.21-2022.7.8',
+            'prime',
+            'minister',
+            'of',
+            'japan',
+            '2006-2007',
+            'and',
+            '2012-2020',
+          ]),
+        );
       });
 
       test('Entry without a type', () async {
@@ -1411,14 +1420,17 @@ void main() {
           'Intrastat (EU system for trade statistics)',
         );
         expect(properNouns[6].types, []);
-        expect(await romajiWords(properNouns[6]), [
-          'intrastat',
-          'eu',
-          'system',
-          'for',
-          'trade',
-          'statistics',
-        ]);
+        expect(
+          await romajiWords(properNouns[6]),
+          unorderedEquals([
+            'intrastat',
+            'eu',
+            'system',
+            'for',
+            'trade',
+            'statistics',
+          ]),
+        );
       });
 
       test('Entry with multiple senses and types where a sense is repeated',
@@ -1438,19 +1450,22 @@ void main() {
           ProperNounType.organization,
           ProperNounType.product,
         ]);
-        expect(await romajiWords(properNouns[7]), [
-          'american',
-          'broadcasting',
-          'company',
-          'abc',
-          'audit',
-          'bureau',
-          'of',
-          'circulations',
-          'world',
-          'airways',
-          'guide',
-        ]);
+        expect(
+          await romajiWords(properNouns[7]),
+          unorderedEquals([
+            'american',
+            'broadcasting',
+            'company',
+            'abc',
+            'audit',
+            'bureau',
+            'of',
+            'circulations',
+            'world',
+            'airways',
+            'guide',
+          ]),
+        );
       });
 
       test('Entry with multiple senses and one type', () async {
@@ -1462,7 +1477,10 @@ void main() {
         expect(properNouns[8].readingRomajiSimplified, 'atonifutei');
         expect(properNouns[8].romaji, '@nifty; at nifty');
         expect(properNouns[8].types, [ProperNounType.product]);
-        expect(await romajiWords(properNouns[8]), ['nifty', 'at']);
+        expect(
+          await romajiWords(properNouns[8]),
+          unorderedEquals(['nifty', '@nifty;', 'at']),
+        );
       });
 
       test('Entry with a leading parenthesis in the sense', () async {
@@ -1475,19 +1493,22 @@ void main() {
         expect(properNouns[9].romaji,
             'Eiken Foundation of Japan; (formerly) Society for Testing English Proficiency (STEP)');
         expect(properNouns[9].types, [ProperNounType.organization]);
-        expect(await romajiWords(properNouns[9]), [
-          'eiken',
-          'foundation',
-          'of',
-          'japan',
-          'formerly',
-          'society',
-          'for',
-          'testing',
-          'english',
-          'proficiency',
-          'step',
-        ]);
+        expect(
+          await romajiWords(properNouns[9]),
+          unorderedEquals([
+            'eiken',
+            'foundation',
+            'of',
+            'japan',
+            'formerly',
+            'society',
+            'for',
+            'testing',
+            'english',
+            'proficiency',
+            'step',
+          ]),
+        );
       });
 
       test('Entry with ・ in the reading', () async {
@@ -1503,10 +1524,16 @@ void main() {
           'Association for Computing Machinery; ACM',
         );
         expect(properNouns[10].types, [ProperNounType.organization]);
-        final words = await romajiWords(properNouns[10]);
-        expect(words.length, 5);
-        expect(words[0], 'association');
-        expect(words[4], 'acm');
+        expect(
+          await romajiWords(properNouns[10]),
+          unorderedEquals([
+            'association',
+            'for',
+            'computing',
+            'machinery',
+            'acm',
+          ]),
+        );
       });
 
       group('Iteration marks', () {
@@ -1559,7 +1586,10 @@ void main() {
         expect(properNouns[20].readingRomaji, 'nihonkokakoora');
         expect(properNouns[20].readingRomajiSimplified, 'nihonkokakora');
         // Hyphens in English are kept
-        expect(await romajiWords(properNouns[20]), ['coca-cola', 'japan']);
+        expect(
+          await romajiWords(properNouns[20]),
+          unorderedEquals(['coca-cola', 'japan']),
+        );
       });
     });
 

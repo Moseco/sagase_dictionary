@@ -228,6 +228,15 @@ void main() {
                   ),
                 );
           }
+          await database.into(database.properNounRomajiWords).insert(
+                ProperNounRomajiWordsCompanion.insert(
+                  word: 'columbia',
+                  properNounId:
+                      (await database.properNounsDao.getByReading('コロンビア'))
+                          .single
+                          .id,
+                ),
+              );
           for (final text in ['shinbashi', 'shimbashi', 'shimb']) {
             await expectSearch(text, ['しんばし']);
           }
@@ -265,6 +274,10 @@ void main() {
         test('Word inside parentheses', () async {
           await expectSearch('jaxa', ['うちゅうきかん']);
         });
+
+        test('Word with a symbol', () async {
+          await expectSearch('@nifty', ['アットニフティ']);
+        });
       });
 
       test('Romaji word with and without an apostrophe after ん', () async {
@@ -289,6 +302,11 @@ void main() {
 
         test('Word inside parentheses', () async {
           await expectSearch('jax', ['うちゅうきかん']);
+        });
+
+        test('Word followed by a symbol', () async {
+          await expectSearch('intrastat (', ['イントラスタット']);
+          await expectSearch('intrastat )', []);
         });
       });
 
@@ -339,6 +357,10 @@ void main() {
 
         test('Words in reverse order', () async {
           await expectSearch('Sakura Tana', ['たなかさくら']);
+        });
+
+        test('Second word is the start of a name with only one word', () async {
+          await expectSearch('tokyo t', []);
         });
       });
 
