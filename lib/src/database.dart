@@ -92,108 +92,113 @@ class AppDatabase extends _$AppDatabase {
   @override
   MigrationStrategy get migration {
     return MigrationStrategy(
-      onUpgrade: stepByStep(
-        from1To2: (m, schema) async {
-          await m.addColumn(
-              schema.flashcardSets, schema.flashcardSets.showNote);
-          await m.createTable(schema.vocabNotes);
-          await m.createTable(schema.kanjiNotes);
-        },
-        from2To3: (m, schema) async {
-          await m.addColumn(
-              schema.vocabWritings, schema.vocabWritings.primaryPair);
-          await m.addColumn(
-              schema.vocabReadings, schema.vocabReadings.primaryPair);
-        },
-        from3To4: (m, schema) async {
-          await m.alterTable(
-            TableMigration(
-              schema.spacedRepetitionDatas,
-              columnTransformer: {
-                schema.spacedRepetitionDatas.itemId:
-                    schema.spacedRepetitionDatas.vocabId +
-                        schema.spacedRepetitionDatas.kanjiId,
-                schema.spacedRepetitionDatas.itemType:
-                    schema.spacedRepetitionDatas.vocabId.caseMatch(
-                  when: {
-                    const Constant(0): Constant(DictionaryItemType.kanji.index),
-                  },
-                  orElse: Constant(DictionaryItemType.vocab.index),
-                )
-              },
-            ),
-          );
+      onUpgrade: (m, from, to) => transaction(
+        () => stepByStep(
+          from1To2: (m, schema) async {
+            await m.addColumn(
+                schema.flashcardSets, schema.flashcardSets.showNote);
+            await m.createTable(schema.vocabNotes);
+            await m.createTable(schema.kanjiNotes);
+          },
+          from2To3: (m, schema) async {
+            await m.addColumn(
+                schema.vocabWritings, schema.vocabWritings.primaryPair);
+            await m.addColumn(
+                schema.vocabReadings, schema.vocabReadings.primaryPair);
+          },
+          from3To4: (m, schema) async {
+            await m.alterTable(
+              TableMigration(
+                schema.spacedRepetitionDatas,
+                columnTransformer: {
+                  schema.spacedRepetitionDatas.itemId:
+                      schema.spacedRepetitionDatas.vocabId +
+                          schema.spacedRepetitionDatas.kanjiId,
+                  schema.spacedRepetitionDatas.itemType:
+                      schema.spacedRepetitionDatas.vocabId.caseMatch(
+                    when: {
+                      const Constant(0):
+                          Constant(DictionaryItemType.kanji.index),
+                    },
+                    orElse: Constant(DictionaryItemType.vocab.index),
+                  )
+                },
+              ),
+            );
 
-          await m.alterTable(
-            TableMigration(
-              schema.myDictionaryListItems,
-              columnTransformer: {
-                schema.myDictionaryListItems.itemId:
-                    schema.myDictionaryListItems.vocabId +
-                        schema.myDictionaryListItems.kanjiId,
-                schema.myDictionaryListItems.itemType:
-                    schema.myDictionaryListItems.vocabId.caseMatch(
-                  when: {
-                    const Constant(0): Constant(DictionaryItemType.kanji.index),
-                  },
-                  orElse: Constant(DictionaryItemType.vocab.index),
-                )
-              },
-            ),
-          );
-        },
-        from4To5: (m, schema) async {
-          await m.drop(Index('IX_spaced_repetition_datas_vocab_id', ''));
-          await m.drop(Index('IX_spaced_repetition_datas_kanji_id', ''));
-          await m.alterTable(TableMigration(schema.spacedRepetitionDatas));
+            await m.alterTable(
+              TableMigration(
+                schema.myDictionaryListItems,
+                columnTransformer: {
+                  schema.myDictionaryListItems.itemId:
+                      schema.myDictionaryListItems.vocabId +
+                          schema.myDictionaryListItems.kanjiId,
+                  schema.myDictionaryListItems.itemType:
+                      schema.myDictionaryListItems.vocabId.caseMatch(
+                    when: {
+                      const Constant(0):
+                          Constant(DictionaryItemType.kanji.index),
+                    },
+                    orElse: Constant(DictionaryItemType.vocab.index),
+                  )
+                },
+              ),
+            );
+          },
+          from4To5: (m, schema) async {
+            await m.drop(Index('IX_spaced_repetition_datas_vocab_id', ''));
+            await m.drop(Index('IX_spaced_repetition_datas_kanji_id', ''));
+            await m.alterTable(TableMigration(schema.spacedRepetitionDatas));
 
-          await m.drop(Index('IX_my_dictionary_list_items_vocab_id', ''));
-          await m.drop(Index('IX_my_dictionary_list_items_kanji_id', ''));
-          await m.drop(Index('IX_my_dictionary_list_items_list_id', ''));
-          await m.alterTable(TableMigration(schema.myDictionaryListItems));
-          await m.createIndex(schema.iXMyDictionaryListItemsItemIdType);
+            await m.drop(Index('IX_my_dictionary_list_items_vocab_id', ''));
+            await m.drop(Index('IX_my_dictionary_list_items_kanji_id', ''));
+            await m.drop(Index('IX_my_dictionary_list_items_list_id', ''));
+            await m.alterTable(TableMigration(schema.myDictionaryListItems));
+            await m.createIndex(schema.iXMyDictionaryListItemsItemIdType);
 
-          await m.createTable(schema.grammars);
-          await m.createTable(schema.kanjiComponentConnections);
-          await m.createIndex(schema.iXKanjiComponentConnectionsKanji);
+            await m.createTable(schema.grammars);
+            await m.createTable(schema.kanjiComponentConnections);
+            await m.createIndex(schema.iXKanjiComponentConnectionsKanji);
 
-          await m.addColumn(
-              schema.flashcardSets, schema.flashcardSets.grammarShowReading);
+            await m.addColumn(
+                schema.flashcardSets, schema.flashcardSets.grammarShowReading);
 
-          await m.alterTable(
-            TableMigration(
-              schema.predefinedDictionaryLists,
-              columnTransformer: {
-                schema.predefinedDictionaryLists.grammar: const Constant('[]'),
-              },
-              newColumns: [schema.predefinedDictionaryLists.grammar],
-            ),
-          );
+            await m.alterTable(
+              TableMigration(
+                schema.predefinedDictionaryLists,
+                columnTransformer: {
+                  schema.predefinedDictionaryLists.grammar:
+                      const Constant('[]'),
+                },
+                newColumns: [schema.predefinedDictionaryLists.grammar],
+              ),
+            );
 
-          for (final table in <TableInfo>[
-            schema.vocabWritings,
-            schema.vocabReadings,
-            schema.vocabDefinitionWords,
-            schema.kanjiReadings,
-            schema.kanjiMeaningWords,
-            schema.properNouns,
-            schema.properNounRomajiWords,
-          ]) {
-            // The dictionary is replaced after an upgrade so the rows are
-            // deleted instead of copying millions of rows into the new table
-            await customStatement('DELETE FROM ${table.actualTableName}');
-            await m.alterTable(TableMigration(table));
-          }
+            for (final table in <TableInfo>[
+              schema.vocabWritings,
+              schema.vocabReadings,
+              schema.vocabDefinitionWords,
+              schema.kanjiReadings,
+              schema.kanjiMeaningWords,
+              schema.properNouns,
+              schema.properNounRomajiWords,
+            ]) {
+              // The dictionary is replaced after an upgrade so the rows are
+              // deleted instead of copying millions of rows into the new table
+              await customStatement('DELETE FROM ${table.actualTableName}');
+              await m.alterTable(TableMigration(table));
+            }
 
-          await m.drop(schema.iXProperNounsRomaji);
-          await m.createIndex(schema.iXProperNounsRomaji);
-        },
-        from5To6: (m, schema) async {
-          await m.alterTable(TableMigration(schema.kanjis));
+            await m.drop(schema.iXProperNounsRomaji);
+            await m.createIndex(schema.iXProperNounsRomaji);
+          },
+          from5To6: (m, schema) async {
+            await m.alterTable(TableMigration(schema.kanjis));
 
-          await m.drop(Index('IX_vocab_definition_words_word', ''));
-          await m.createIndex(schema.iXVocabDefinitionWordsWordVocabId);
-        },
+            await m.drop(Index('IX_vocab_definition_words_word', ''));
+            await m.createIndex(schema.iXVocabDefinitionWordsWordVocabId);
+          },
+        )(m, from, to),
       ),
     );
   }
