@@ -190,6 +190,9 @@ class AppDatabase extends _$AppDatabase {
         },
         from5To6: (m, schema) async {
           await m.alterTable(TableMigration(schema.kanjis));
+
+          await m.drop(Index('IX_vocab_definition_words_word', ''));
+          await m.createIndex(schema.iXVocabDefinitionWordsWordVocabId);
         },
       ),
     );

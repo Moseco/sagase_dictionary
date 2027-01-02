@@ -6899,9 +6899,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final Index iXVocabDefinitionsVocabId = Index(
       'IX_vocab_definitions_vocab_id',
       'CREATE INDEX IX_vocab_definitions_vocab_id ON vocab_definitions (vocab_id)');
-  late final Index iXVocabDefinitionWordsWord = Index(
-      'IX_vocab_definition_words_word',
-      'CREATE INDEX IX_vocab_definition_words_word ON vocab_definition_words (word)');
+  late final Index iXVocabDefinitionWordsWordVocabId = Index(
+      'IX_vocab_definition_words_word_vocab_id',
+      'CREATE INDEX IX_vocab_definition_words_word_vocab_id ON vocab_definition_words (word, vocab_id)');
   late final $KanjisTable kanjis = $KanjisTable(this);
   late final $KanjiReadingsTable kanjiReadings = $KanjiReadingsTable(this);
   late final $KanjiMeaningWordsTable kanjiMeaningWords =
@@ -7021,7 +7021,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         iXVocabReadingsReading,
         iXVocabReadingsReadingRomaji,
         iXVocabDefinitionsVocabId,
-        iXVocabDefinitionWordsWord,
+        iXVocabDefinitionWordsWordVocabId,
         kanjis,
         kanjiReadings,
         kanjiMeaningWords,

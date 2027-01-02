@@ -64,7 +64,11 @@ void main() {
         'reading_romaji_simplified',
         'IX_vocab_readings_reading_romaji_simplified',
       ),
-      ('vocab_definition_words', 'word', 'IX_vocab_definition_words_word'),
+      (
+        'vocab_definition_words',
+        'word',
+        'IX_vocab_definition_words_word_vocab_id',
+      ),
       ('kanji_readings', 'reading', 'IX_kanji_readings_reading'),
       (
         'kanji_readings',
@@ -167,7 +171,7 @@ void main() {
     // Shape used by the multiple word searches
     // (table, index)
     const wordTables = [
-      ('vocab_definition_words', 'IX_vocab_definition_words_word'),
+      ('vocab_definition_words', 'IX_vocab_definition_words_word_vocab_id'),
       ('kanji_meaning_words', 'IX_kanji_meaning_words_word'),
       ('proper_noun_romaji_words', 'IX_proper_noun_romaji_words_word'),
     ];
@@ -179,6 +183,27 @@ void main() {
           3,
           table,
           [index],
+        );
+      });
+    }
+
+    // One letter can match over 100,000 words, and reading each of them from the table takes as long as finding
+    // them in the index
+    for (final (filter, argCount) in [
+      ('word LIKE ?', 1),
+      ('word IN (?, ?) OR word LIKE ?', 3),
+    ]) {
+      test('vocab ids for $filter only need the index', () async {
+        final plan = await queryPlan(
+          'SELECT vocab_id FROM vocab_definition_words WHERE $filter',
+          argCount,
+        );
+        final searches = plan.where((step) => step.startsWith('SEARCH'));
+        expect(searches, isNotEmpty);
+        expect(
+          searches,
+          everyElement(contains(
+              'USING COVERING INDEX IX_vocab_definition_words_word_vocab_id ')),
         );
       });
     }

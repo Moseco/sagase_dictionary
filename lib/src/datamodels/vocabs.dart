@@ -148,7 +148,10 @@ class VocabDefinitions extends Table {
       text().map(const VocabReferenceConverter()).nullable()();
 }
 
-@TableIndex(name: 'IX_vocab_definition_words_word', columns: {#word})
+@TableIndex(
+  name: 'IX_vocab_definition_words_word_vocab_id',
+  columns: {#word, #vocabId},
+)
 class VocabDefinitionWords extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get word => text().customConstraint('NOT NULL COLLATE NOCASE')();

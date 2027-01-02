@@ -3553,7 +3553,7 @@ final class Schema6 extends i0.VersionedSchema {
     iXVocabReadingsReading,
     iXVocabReadingsReadingRomaji,
     iXVocabDefinitionsVocabId,
-    iXVocabDefinitionWordsWord,
+    iXVocabDefinitionWordsWordVocabId,
     kanjis,
     kanjiReadings,
     kanjiMeaningWords,
@@ -3708,9 +3708,9 @@ final class Schema6 extends i0.VersionedSchema {
   final i1.Index iXVocabDefinitionsVocabId = i1.Index(
       'IX_vocab_definitions_vocab_id',
       'CREATE INDEX IX_vocab_definitions_vocab_id ON vocab_definitions (vocab_id)');
-  final i1.Index iXVocabDefinitionWordsWord = i1.Index(
-      'IX_vocab_definition_words_word',
-      'CREATE INDEX IX_vocab_definition_words_word ON vocab_definition_words (word)');
+  final i1.Index iXVocabDefinitionWordsWordVocabId = i1.Index(
+      'IX_vocab_definition_words_word_vocab_id',
+      'CREATE INDEX IX_vocab_definition_words_word_vocab_id ON vocab_definition_words (word, vocab_id)');
   late final Shape37 kanjis = Shape37(
       source: i0.VersionedTable(
         entityName: 'kanjis',

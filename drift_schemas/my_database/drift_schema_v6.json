@@ -713,12 +713,16 @@
       "type": "index",
       "data": {
         "on": 7,
-        "name": "IX_vocab_definition_words_word",
+        "name": "IX_vocab_definition_words_word_vocab_id",
         "sql": null,
         "unique": false,
         "columns": [
           {
             "column": "word",
+            "order_by": null
+          },
+          {
+            "column": "vocab_id",
             "order_by": null
           }
         ]
@@ -2759,11 +2763,11 @@
       ]
     },
     {
-      "name": "IX_vocab_definition_words_word",
+      "name": "IX_vocab_definition_words_word_vocab_id",
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE INDEX IX_vocab_definition_words_word ON vocab_definition_words (word)"
+          "sql": "CREATE INDEX IX_vocab_definition_words_word_vocab_id ON vocab_definition_words (word, vocab_id)"
         }
       ]
     },
